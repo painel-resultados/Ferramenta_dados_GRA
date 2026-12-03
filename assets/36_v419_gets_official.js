@@ -429,9 +429,10 @@ function installTopSwitch(){
 }
 
 function stamp(){
-  document.documentElement.dataset.graVersion=VERSION;
-  document.querySelectorAll('#dashboardVersionBadge,.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if(/^v?\d+/i.test((el.textContent||'').trim()))el.textContent=VERSION});
-  document.title=`Ferramenta GRA de análise de dados — ${VERSION}`;
+  const displayVersion=window.GRA_RELEASE_VERSION;
+  if(document.documentElement.dataset.graVersion!==displayVersion)document.documentElement.dataset.graVersion=displayVersion;
+  document.querySelectorAll('#dashboardVersionBadge,.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if(/^v?\d+/i.test((el.textContent||'').trim())&&el.textContent!==displayVersion)el.textContent=displayVersion});
+  const title=`Ferramenta GRA de análise de dados — ${displayVersion}`;if(document.title!==title)document.title=title;
 }
 
 function boot(){

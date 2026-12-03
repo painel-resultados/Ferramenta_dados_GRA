@@ -13,10 +13,11 @@ const rowSchool=r=>String(r?.escola??r?.unidade??r?.escolaFonte??r?.school??r?.n
 const STATE={somInvalid:false,adrInvalid:false,syncing:false,timer:0,dirtySom:false,dirtyAdr:false};
 
 function stamp(){
-  document.documentElement.dataset.graVersion=VERSION;
-  const badge=$('dashboardVersionBadge'); if(badge&&badge.textContent!==VERSION)badge.textContent=VERSION;
-  document.querySelectorAll('.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if((el.textContent||'').trim()!==VERSION)el.textContent=VERSION;});
-  const title='Ferramenta GRA de análise de dados — '+VERSION;if(document.title!==title)document.title=title;
+  const displayVersion=window.GRA_RELEASE_VERSION;
+  if(document.documentElement.dataset.graVersion!==displayVersion)document.documentElement.dataset.graVersion=displayVersion;
+  const badge=$('dashboardVersionBadge'); if(badge&&badge.textContent!==displayVersion)badge.textContent=displayVersion;
+  document.querySelectorAll('.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if((el.textContent||'').trim()!==displayVersion)el.textContent=displayVersion;});
+  const title='Ferramenta GRA de análise de dados — '+displayVersion;if(document.title!==title)document.title=title;
 }
 function selectedSchool(section){
   const input=$(section==='adr'?'adrSearch':'somSearch');const q=String(input?.value||'').trim();

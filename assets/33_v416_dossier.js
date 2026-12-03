@@ -24,10 +24,11 @@ const assetUrl=path=>{try{return new URL(path,location.href).href}catch(_){retur
 function isDemoName(v){return DEMO_ALIASES.includes(norm(v));}
 function toast(msg){try{if(typeof window.showToast==='function')return window.showToast(msg)}catch(_){ } const old=$('v416Toast');old?.remove();const d=document.createElement('div');d.id='v416Toast';d.textContent=msg;d.style.cssText='position:fixed;right:20px;bottom:20px;z-index:100000;background:#12385d;color:#fff;padding:12px 16px;border-radius:12px;font:700 13px Arial;box-shadow:0 10px 30px rgba(0,0,0,.2);max-width:420px';document.body.appendChild(d);setTimeout(()=>d.remove(),3600);}
 function stamp(){
-  const b=$('dashboardVersionBadge');if(b)b.textContent=VERSION;
-  document.querySelectorAll('.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if(/^v?\d+/i.test((el.textContent||'').trim()))el.textContent=VERSION;});
-  document.documentElement.dataset.graVersion=VERSION;
-  document.title=`Ferramenta GRA de análise de dados — ${VERSION}`;
+  const displayVersion=window.GRA_RELEASE_VERSION;
+  const b=$('dashboardVersionBadge');if(b&&b.textContent!==displayVersion)b.textContent=displayVersion;
+  document.querySelectorAll('.gra-start-version,.gra-access-version,.exp-badge').forEach(el=>{if(/^v?\d+/i.test((el.textContent||'').trim())&&el.textContent!==displayVersion)el.textContent=displayVersion;});
+  if(document.documentElement.dataset.graVersion!==displayVersion)document.documentElement.dataset.graVersion=displayVersion;
+  const title=`Ferramenta GRA de análise de dados — ${displayVersion}`;if(document.title!==title)document.title=title;
 }
 function dataRecords(){try{return (typeof DATA!=='undefined'&&Array.isArray(DATA.records))?DATA.records:[]}catch(_){return[]}}
 function officialRecordByName(name){

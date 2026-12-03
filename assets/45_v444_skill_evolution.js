@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  if(window.__GRA_V444_SKILL_EVOLUTION__)return;
- const V='v444', ADRS=['ADR 1','ADR 2','ADR 3'];
+ const V=window.GRA_RELEASE_VERSION, ADRS=['ADR 1','ADR 2','ADR 3'];
  const $=id=>document.getElementById(id);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -165,11 +165,10 @@
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('graV444SkillDialog')?.hidden){close()}});
  // Single native version on login, header, welcome screen and subsequent redraws.
  const stamp=()=>{
-   document.title='Ferramenta GRA de análise de dados — '+V;
+   const title='Ferramenta GRA de análise de dados — '+V;if(document.title!==title)document.title=title;
    document.querySelectorAll('.gra-access-version,.gra-start-version,.exp-badge,#dashboardVersionBadge').forEach(el=>{if(el.textContent.trim()!==V)el.textContent=V});
  };
- const versionObserver=new MutationObserver(stamp);
- function initialize(){stamp();document.querySelectorAll('.gra-access-version,.gra-start-version,.exp-badge,#dashboardVersionBadge').forEach(el=>versionObserver.observe(el,{childList:true,characterData:true,subtree:true}));}
+ function initialize(){stamp()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
  window.__GRA_V444_SKILL_EVOLUTION__={match,series,scoped,open,plot,pct,attach,stamp};
 })();
