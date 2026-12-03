@@ -132,7 +132,7 @@ function openModal(level){
   // Preserve separate compatibility for each skill; merging happens after the skill is selected.
   const items=(BANK[`${y}|${c}|${level}`]||[]).filter(eligibleItem);
   active={level,y,c,items};const cov=window.GRA_EXERCISE_COVERAGE?.[`${y}|${c}|${level}`];
-  qs('#graExGenTitle').textContent=`Gerar exercícios - ${levelLabel(level)}`;qs('#graExGenMeta').textContent=`${y}º ano · ${compLabel(c)} · v439 · somente Alta`;
+  qs('#graExGenTitle').textContent=`Gerar exercícios - ${levelLabel(level)}`;qs('#graExGenMeta').textContent=`${y}º ano · ${compLabel(c)} · v446 · somente Alta`;
   const skills=[...new Set(items.flatMap(relatedSkills))].filter(skill=>skillCandidates(skill).length>0);
   const choices=skills.map((skill,i)=>{
     const count=skillCandidates(skill).length;
@@ -222,9 +222,18 @@ function drawPage(img,item,pageNo,total,y,c,level){
   }else{
     x.fillStyle='#708493';x.font='14px Arial';x.fillText(`Página ${pageNo} de ${total}`,58,126);leftBottom=145;
   }
-  const skill=drawSkillBox(x,item,src.bottom,H);
+  // Footnote is deliberately independent of review_note and applicator_prompt (which may contain answers).
+  let footerTop=H-42;
+  if(item.adaptation_footer){
+    x.font='18px Arial';
+    const lines=wrapText(x,'Nota: este item foi alterado para se adequar mais precisamente à escala SAEB. '+item.adaptation_footer,1090);
+    footerTop=H-42-24-lines.length*24;
+    x.strokeStyle='#b9cad5';x.lineWidth=1.5;x.beginPath();x.moveTo(54,footerTop);x.lineTo(1186,footerTop);x.stroke();
+    x.fillStyle='#425f73';lines.forEach((line,i)=>x.fillText(line,58,footerTop+24+i*24));
+  }
+  const skill=drawSkillBox(x,item,src.bottom,item.adaptation_footer?footerTop-8:H);
   let contentTop=Math.max(leftBottom,src.bottom+18,skill.mode==='top'?skill.bottom+18:0);
-  let contentBottom=skill.mode==='footer'?skill.top-20:H-42;
+  let contentBottom=skill.mode==='footer'?skill.top-20:footerTop;
   const target=item.page_role==='support'?'TEXTO DE APOIO — a questão está após os textos de apoio.':`COMANDO AVALIADO: ${item.question||'questão da página'}`;
   x.font='700 18px Arial';const targetLines=wrapText(x,target,1080);
   x.fillStyle='#fff4d8';x.fillRect(54,contentTop,1132,24+targetLines.length*23);x.fillStyle='#6f4c00';targetLines.forEach((line,i)=>x.fillText(line,70,contentTop+23+i*23));contentTop+=36+targetLines.length*23;
