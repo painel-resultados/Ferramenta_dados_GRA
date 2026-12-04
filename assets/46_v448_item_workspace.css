@@ -18,3 +18,20 @@
 
 #geracao-itens .gra448-grid.contextual>.gra448-review{max-height:calc(clamp(450px,65vh,790px) + 76px);overflow:auto;overscroll-behavior:contain}
 @media(max-width:800px){#geracao-itens .gra448-grid.contextual>.gra448-review{max-height:none;overflow:visible}}
+
+/* Searchable grade-aware school picker, native to the v448 workspace. */
+#geracao-itens .gra448-school-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#geracao-itens .gra448-school-combo{position:relative;display:flex;align-items:center;min-width:0;isolation:isolate}
+#geracao-itens #gra448SchoolSearch{width:100%;min-width:0;height:40px;box-sizing:border-box;border:1px solid var(--i-line);border-radius:9px;background:#fff;padding:7px 38px 7px 10px;line-height:1.3;font-family:inherit;font-size:14px;font-weight:500;color:#1f2a37}
+#geracao-itens #gra448SchoolSearch::placeholder{color:#65758b;opacity:1}
+#geracao-itens #gra448SchoolSearch:focus-visible{outline:3px solid #80b9e1;outline-offset:2px}
+#geracao-itens #gra448SchoolSearch:disabled{background:#f3f7fa;color:#65758b;cursor:wait}
+#geracao-itens #gra448SchoolToggle{position:absolute;right:4px;top:4px;height:32px;width:32px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--i-navy);padding:0}
+#geracao-itens #gra448SchoolToggle:hover{background:#eff6fb}
+#geracao-itens .gra448-school-field:focus-within{position:relative;z-index:5}
+#geracao-itens #gra448SchoolList{position:absolute;left:0;right:0;top:calc(100% + 5px);max-height:min(320px,45vh);overflow:auto;overscroll-behavior:contain;background:#fff;border:1px solid #bed6e8;border-radius:9px;box-shadow:0 8px 24px #12385d24;z-index:10;padding:4px;box-sizing:border-box}
+#geracao-itens #gra448SchoolList [role=option]{font-size:14px;line-height:1.4;padding:10px;border-radius:5px;color:#1f2a37;cursor:pointer;overflow-wrap:anywhere}
+#geracao-itens #gra448SchoolList [role=option][aria-selected=true]{font-weight:750;color:var(--i-navy)}
+#geracao-itens #gra448SchoolList [role=option]:hover,#geracao-itens #gra448SchoolList [role=option].is-active{background:#e8f3fb;outline:1px solid #bed6e8}
+#geracao-itens .gra448-school-empty{font-size:13px;padding:10px;color:var(--i-muted)}
+#geracao-itens .gra448-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
