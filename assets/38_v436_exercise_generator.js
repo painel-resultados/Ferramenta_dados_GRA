@@ -3,7 +3,7 @@
 const BANK=window.GRA_EXERCISE_BANK||{};
 const qs=s=>document.querySelector(s), qsa=s=>[...document.querySelectorAll(s)];
 let blobUrl='', lastFocus=null, active={}, session=0, generation=null;
-const release=window.GRA_RELEASE_VERSION||'v447';
+const release=window.GRA_RELEASE_VERSION||'v448';
 const isAdapted=it=>Boolean(it?.adaptation_footer||it?.pedagogical_adaptation===true);
 function filterAvailable(items,allowAdapted=false){return (items||[]).filter(it=>eligibleItem(it)&&(allowAdapted||!isAdapted(it)))}
 const jobStats={started:0,completed:0,cancelled:0,failed:0};
@@ -35,7 +35,7 @@ function mergeItems(items){
   return [...m.values()];
 }
 function itemsFor(level){if(yearKey()==='2'&&compKey()==='MT')return [];return mergeItems(BANK[`${yearKey()}|${compKey()}|${level}`]||[])}
-function relatedSkills(item){return (Array.isArray(item?.saeb_skills)&&item.saeb_skills.length?item.saeb_skills:item?.skills||[]).filter(Boolean)}
+function relatedSkills(item){if(Array.isArray(item?.matrix_skills))return item.matrix_skills.filter(Boolean);return (Array.isArray(item?.saeb_skills)&&item.saeb_skills.length?item.saeb_skills:item?.skills||[]).filter(Boolean)}
 function applicatorNotes(items){
   const oral=items.map((it,i)=>({it,index:i+1})).filter(x=>x.it.applicator_prompt);
   if(!oral.length)return '';
@@ -141,9 +141,9 @@ function renderChoices(previous=new Map()){
   qs('#graExSkillChoices').innerHTML=choices||'<p class="gra-exgen-empty">Nenhum item de compatibilidade Alta disponível com este filtro. Marque a opção de incluir adaptações, se houver.</p>';
   updateQuantity();
 }
-function openModal(level){
-  if(yearKey()==='2'&&compKey()==='MT')return;
-  cancelGeneration();ensureModal();lastFocus=document.activeElement;const y=yearKey(),c=compKey();
+function openModal(level,context=null){
+  const y=context?.y||yearKey(),c=context?.c||compKey();if(y==='2'&&c==='MT')return;
+  cancelGeneration();ensureModal();lastFocus=document.activeElement;
   const items=(BANK[`${y}|${c}|${level}`]||[]).filter(eligibleItem);
   active={level,y,c,items,allowAdapted:false};
   qs('#graExGenTitle').textContent=`Gerar exercícios - ${levelLabel(level)}`;qs('#graExGenMeta').textContent=`${y}º ano · ${compLabel(c)} · ${release} · somente Alta`;
@@ -189,7 +189,7 @@ function drawSourceBox(x,item){
   x.font='15px Arial';const detailLines=wrapText(x,`Página: ${item.source_page}${item.question?` · Questão: ${item.question}`:''}`,bw-pad*2);
   const bh=96+Math.max(1,srcLines.length)*22+Math.max(0,detailLines.length-1)*18;
   x.fillStyle=high?'#eaf7ef':'#fff4d8';roundRect(x,bx,by,bw,bh,18);x.fill();x.strokeStyle=high?'#a7d8b9':'#e4ca7d';x.lineWidth=2;x.stroke();
-  x.fillStyle=high?'#1f7042':'#7d5c00';x.font='700 22px Arial';x.fillText(`Compatibilidade: ${item.compatibility==='Alta'?'Alta':'Parcial'}`,bx+pad,by+34);
+  x.fillStyle=high?'#1f7042':'#7d5c00';x.font='700 22px Arial';x.fillText(item.matrix_label?'Vínculo pedagógico':`Compatibilidade: ${item.compatibility==='Alta'?'Alta':'Parcial'}`,bx+pad,by+34);
   x.fillStyle='#506a7b';x.font='16px Arial';srcLines.forEach((l,i)=>x.fillText(l,bx+pad,by+66+i*22));
   x.font='15px Arial';detailLines.forEach((line,i)=>x.fillText(line,bx+pad,by+bh-20-(detailLines.length-1-i)*18));
   return {bottom:by+bh,left:bx};
@@ -202,7 +202,7 @@ function drawSkillBox(x,item,sourceBottom,H){
   if(shortEnough){
     const bx=830,by=sourceBottom+12,bw=350,pad=24,bh=50+shortLines.length*20;
     x.fillStyle='#eef6fb';roundRect(x,bx,by,bw,bh,16);x.fill();x.strokeStyle='#b9d6e8';x.lineWidth=2;x.stroke();
-    x.fillStyle='#123f61';x.font='700 15px Arial';x.fillText('Habilidade SAEB relacionada',bx+pad,by+26);
+    x.fillStyle='#123f61';x.font='700 15px Arial';x.fillText(item.matrix_label?'Habilidade da matriz selecionada':'Habilidade SAEB relacionada',bx+pad,by+26);
     x.fillStyle='#425f73';x.font='14px Arial';shortLines.forEach((l,i)=>x.fillText(l,bx+pad,by+50+i*20));
     return {mode:'top',top:by,bottom:by+bh};
   }
@@ -210,15 +210,15 @@ function drawSkillBox(x,item,sourceBottom,H){
   skills.forEach((s,idx)=>{const wrapped=wrapText(x,(skills.length>1?'• ':'')+s,bw-pad*2);wrapped.forEach(l=>lines.push(l));if(idx<skills.length-1)lines.push('')});
   const bh=Math.min(260,58+lines.length*21),by=H-bh-34;
   x.fillStyle='#eef6fb';roundRect(x,bx,by,bw,bh,16);x.fill();x.strokeStyle='#b9d6e8';x.lineWidth=2;x.stroke();
-  x.fillStyle='#123f61';x.font='700 16px Arial';x.fillText(skills.length>1?'Habilidades SAEB relacionadas':'Habilidade SAEB relacionada',bx+pad,by+28);
+  x.fillStyle='#123f61';x.font='700 16px Arial';x.fillText(item.matrix_label?'Habilidade da matriz selecionada':skills.length>1?'Habilidades SAEB relacionadas':'Habilidade SAEB relacionada',bx+pad,by+28);
   x.fillStyle='#425f73';x.font='14px Arial';let yy=by+55;for(const l of lines){if(l){x.fillText(l,bx+pad,yy)}yy+=21;if(yy>by+bh-16)break}
   return {mode:'footer',top:by,bottom:by+bh};
 }
 function drawPage(img,item,pageNo,total,y,c,level){
   const W=1240,H=1754,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const src=drawSourceBox(x,item);
-  x.fillStyle='#123f61';x.font='700 22px Arial';x.fillText('SIMULADO 2026 · ATIVIDADES POR HABILIDADES',58,54);
-  x.font=pageNo===1?'700 31px Arial':'700 27px Arial';const title=`Escala SAEB - ${y}º ano - ${compLabel(c)} · ${levelLabel(level)}`;const titleLines=wrapText(x,title,720);titleLines.slice(0,2).forEach((l,i)=>x.fillText(l,58,96+i*38));
+  x.fillStyle='#123f61';x.font='700 22px Arial';x.fillText(item.matrix_label?'GRA · ATIVIDADES POR HABILIDADES':'SIMULADO 2026 · ATIVIDADES POR HABILIDADES',58,54);
+  x.font=pageNo===1?'700 31px Arial':'700 27px Arial';const title=item.matrix_label?`${item.matrix_label} · ${y}º ano · ${compLabel(c)}`:`Escala SAEB - ${y}º ano - ${compLabel(c)} · ${levelLabel(level)}`;const titleLines=wrapText(x,title,720);titleLines.slice(0,2).forEach((l,i)=>x.fillText(l,58,96+i*38));
   let leftBottom=pageNo===1?216:138;
   if(pageNo===1){
     const lineY1=168+(titleLines.length-1)*38,lineY2=lineY1+43;
@@ -230,7 +230,7 @@ function drawPage(img,item,pageNo,total,y,c,level){
   let footerTop=H-42;
   if(item.adaptation_footer){
     x.font='18px Arial';
-    const lines=wrapText(x,'Nota: este item foi alterado para se adequar mais precisamente à escala SAEB. '+item.adaptation_footer,1090);
+    const lines=wrapText(x,(item.matrix_label?'Nota de adaptação pedagógica'+(item.adaptation_origin==='ADR'?' para a ADR':' (originária da curadoria SAEB)')+': ':'Nota: este item foi alterado para se adequar mais precisamente à escala SAEB. ')+item.adaptation_footer,1090);
     footerTop=H-42-24-lines.length*24;
     x.strokeStyle='#b9cad5';x.lineWidth=1.5;x.beginPath();x.moveTo(54,footerTop);x.lineTo(1186,footerTop);x.stroke();
     x.fillStyle='#425f73';lines.forEach((line,i)=>x.fillText(line,58,footerTop+24+i*24));
@@ -255,10 +255,23 @@ function buildPdf(jpegs,w=1240,h=1754){
   for(let i=0;i<pageCount;i++){const p=3+i*3,c=p+1,im=p+2;obj(p,()=>pushTxt(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im${i+1} ${im} 0 R >> >> /Contents ${c} 0 R >>`));const cs=textBytes(`q\n595 0 0 842 0 0 cm\n/Im${i+1} Do\nQ\n`);obj(c,()=>{pushTxt(`<< /Length ${cs.length} >>\nstream\n`);push(cs);pushTxt('endstream')});const jb=jpegs[i];obj(im,()=>{pushTxt(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jb.length} >>\nstream\n`);push(jb);pushTxt('\nendstream')})}
   const xref=pos;pushTxt(`xref\n0 ${objCount+1}\n0000000000 65535 f \n`);for(let i=1;i<=objCount;i++)pushTxt(String(offsets[i]||0).padStart(10,'0')+' 00000 n \n');pushTxt(`trailer\n<< /Size ${objCount+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});
 }
-async function generatePdf(items,y,c,level,onProgress,signal){
+function matrixEligible(it,ctx){
+  const catalog=window.GRA_ITEM_MATRIX_CATALOG;if(!catalog||!['adr','sim'].includes(ctx.mode))return false;
+  const allowed=catalog[ctx.mode]?.[ctx.key]||[];return allowed.some(a=>a.id===it.id)&&supportComplete(it)&&it.matrix_label===ctx.label&&it.matrix_skills?.length===1&&it.matrix_skills[0]===ctx.description;
+}
+async function generateMatrixPdf(ids,ctx,onProgress,signal){
+  const catalog=window.GRA_ITEM_MATRIX_CATALOG;const links=catalog?.[ctx.mode]?.[ctx.key]||[];
+  if(!Array.isArray(ids)||!ids.length||!ids.every(id=>links.some(x=>x.id===id)))throw new Error('Seleção não registrada na matriz.');
+  const all=Object.values(BANK).flat(), items=[...new Set(ids)].map(id=>catalog.extra?.[id]||all.find(i=>i.id===id)).map(it=>{
+    if(!it||(!catalog.extra?.[it.id]&&!eligibleItem(it))||!supportComplete(it))throw new Error('Item indisponível na revisão de suporte.');
+    return {...it,compatibility:'Alta',matrix_label:ctx.label,matrix_skills:[ctx.description]};
+  });
+  return generatePdf(items,ctx.y,ctx.c,'',onProgress,signal,ctx);
+}
+async function generatePdf(items,y,c,level,onProgress,signal,matrixContext=null){
   const jpg=[];throwIfAborted(signal);
   if(y==='2'&&c==='MT')throw new Error('Esta geração de itens não utiliza a escala de Matemática do 2º ano.');
-  if(!items.length||items.some(it=>!eligibleItem(it)))throw new Error('Seleção vazia ou exercício bloqueado pela revisão de conteúdo.');
+  if(!items.length||items.some(it=>matrixContext?!matrixEligible(it,matrixContext):!eligibleItem(it)))throw new Error('Seleção vazia ou exercício bloqueado pela revisão de conteúdo.');
   items=items.slice().sort(compatibilityOrder);
   const pages=items.flatMap((item,index)=>{
     const support=item.pages?.length?item.pages:[{image:item.image,source_page:item.source_page,crop:item.crop}];
@@ -310,6 +323,6 @@ function observe(){
   window.addEventListener('pagehide',cancelGeneration);
 }
 async function testPdf(y='2',c='LP',level='4',n=1){const items=mergeItems(BANK[`${y}|${c}|${level}`]||[]).sort((a,b)=>(a.compatibility==='Alta'?0:1)-(b.compatibility==='Alta'?0:1)).slice(0,n);return generatePdf(items,y,c,level)}
-function boot(){observe();window.__GRA_V436_EXERCISES__={version:release,bank:BANK,isAdapted,filterAvailable,decorateDrawer,openModal,testPdf,buildPdf,generatePdf,relatedSkills,forceDownload,itemsFor,skillInventory,selectDiverse,selectOnePerSkill,resolveSelection,skillCandidates,audit(){return {...jobStats,generating:!!generation,hasPreview:!!blobUrl}}}}
+function boot(){observe();window.__GRA_V436_EXERCISES__={version:release,bank:BANK,isAdapted,filterAvailable,decorateDrawer,openModal,testPdf,buildPdf,generatePdf,generateMatrixPdf,relatedSkills,forceDownload,itemsFor,skillInventory,selectDiverse,selectOnePerSkill,resolveSelection,skillCandidates,audit(){return {...jobStats,generating:!!generation,hasPreview:!!blobUrl}}}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
