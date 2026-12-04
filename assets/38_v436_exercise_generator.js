@@ -5,8 +5,7 @@ const qs=s=>document.querySelector(s), qsa=s=>[...document.querySelectorAll(s)];
 let blobUrl='', lastFocus=null, active={}, session=0, generation=null;
 const release=window.GRA_RELEASE_VERSION||'v447';
 const isAdapted=it=>Boolean(it?.adaptation_footer||it?.pedagogical_adaptation===true);
-const hasKey=it=>it?.answer_verified===true&&typeof it.answer_key==='string'&&it.answer_key.trim().length>0;
-function filterAvailable(items,allowAdapted=false,withKey=false){return (items||[]).filter(it=>eligibleItem(it)&&(allowAdapted||!isAdapted(it))&&(!withKey||hasKey(it)))}
+function filterAvailable(items,allowAdapted=false){return (items||[]).filter(it=>eligibleItem(it)&&(allowAdapted||!isAdapted(it)))}
 const jobStats={started:0,completed:0,cancelled:0,failed:0};
 function releasePreview(){if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=''}active.lastBlob=null;active.lastName=''}
 function cancelGeneration(){session++;if(generation){generation.abort();generation=null}releasePreview()}
@@ -91,8 +90,8 @@ function selectOnePerSkill(items,skills,randomize=false){
   }
   return chosen.sort(compatibilityOrder);
 }
-function skillCandidates(skill,withKey=false){
-  const raw=filterAvailable(active.items,active.allowAdapted,withKey).filter(it=>relatedSkills(it).includes(skill)).map(it=>({...it,skills:[skill],saeb_skills:[skill]}));
+function skillCandidates(skill){
+  const raw=filterAvailable(active.items,active.allowAdapted).filter(it=>relatedSkills(it).includes(skill)).map(it=>({...it,skills:[skill],saeb_skills:[skill]}));
   const unique=new Map();
   raw.sort(compatibilityOrder).forEach(it=>{const key=it.audit_uid||[it.image,it.question].join('|');if(!unique.has(key))unique.set(key,it)});
   return [...unique.values()];
@@ -111,16 +110,14 @@ function updateQuantity(changed){
   syncQuantityButtons();
   const marked=qsa('#graExSkillChoices [data-ex-skill]:checked');
   const valid=marked.length>0&&marked.every(cb=>{const n=Number(cb.closest('.gra-exgen-skill-row').querySelector('[data-ex-qty]').value);return Number.isInteger(n)&&n>=1&&n<=skillCandidates(cb.value).length});
-  const keys=valid&&marked.every(cb=>Number(cb.closest('.gra-exgen-skill-row').querySelector('[data-ex-qty]').value)<=skillCandidates(cb.value,true).length);
-  qs('[data-exgen-ok]').disabled=!valid;qs('[data-exgen-key]').disabled=!keys;
+  qs('[data-exgen-ok]').disabled=!valid;
   qs('#graExSkillAvailability').textContent=marked.length?`${marked.length} habilidade(s) selecionada(s). Ajuste a quantidade por habilidade. Itens compartilhados com o mesmo comando aparecem uma única vez.`:'Marque uma ou mais habilidades disponíveis.';
-  qs('#graExKeyStatus').textContent=keys?'PDF com gabarito: todos os itens selecionáveis para essa quantidade possuem resposta conferida.':marked.length?'PDF com gabarito indisponível para esta seleção: reduza a quantidade ou escolha habilidades com respostas conferidas.':'O botão com gabarito usa apenas itens com respostas conferidas; o PDF comum mantém todos os itens de alta aderência.';
 }
-function resolveSelection(withKey=false){
+function resolveSelection(){
   const marked=qsa('#graExSkillChoices [data-ex-skill]:checked');if(!marked.length)throw new Error('Selecione pelo menos uma habilidade.');
   const chosen=new Map(),randomize=!!qs('#graExRandomize')?.checked;
   for(const cb of marked){
-    const skill=cb.value,items=skillCandidates(skill,withKey),n=Number(cb.closest('.gra-exgen-skill-row').querySelector('[data-ex-qty]').value);
+    const skill=cb.value,items=skillCandidates(skill),n=Number(cb.closest('.gra-exgen-skill-row').querySelector('[data-ex-qty]').value);
     if(!Number.isInteger(n)||n<1||n>items.length)throw new Error(`Escolha uma quantidade entre 1 e ${items.length} para a habilidade: ${skill}`);
     for(const it of selectDiverse(items,n,randomize)){
       const key=[it.audit_uid||it.image,it.question||''].join('|');
@@ -138,8 +135,8 @@ function renderChoices(previous=new Map()){
   const missing=skills.filter(skill=>!skillCandidates(skill).length);
   const note=qs('#graExCoverage');note.innerHTML=`<b>${available.length} de ${cov?.total??skills.length} habilidades disponíveis com o filtro atual.</b> ${adaptedOnly.length?`${adaptedOnly.length} somente com adaptações. `:''}${missing.length?`<details><summary>Ver habilidades indisponíveis neste filtro (${missing.length})</summary><ul>${missing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}`;
   const choices=available.map((skill,i)=>{
-    const candidates=skillCandidates(skill),count=candidates.length,adapted=candidates.filter(isAdapted).length,keys=candidates.filter(hasKey).length,was=previous.has(skill),qty=Math.min(count,previous.get(skill)||1);
-    return `<div class="gra-exgen-skill-row"><label class="gra-exgen-skill-check" for="graExSkill${i}"><input id="graExSkill${i}" type="checkbox" data-ex-skill value="${esc(skill)}" ${was?'checked':''}><span class="gra-exgen-skill-copy">${esc(skill)}<small>${count} item(ns) · ${count-adapted} sem adaptação · ${adapted} adaptado(s) · ${keys} com gabarito conferido</small></span></label><div class="gra-exgen-row-quantity"><label for="graExQty${i}">Quantidade</label><div class="gra-exgen-stepper"><input id="graExQty${i}" data-ex-qty type="number" min="1" step="1" max="${count}" value="${qty}" ${was?'':'disabled'}><div class="gra-exgen-stepper-buttons"><button type="button" data-ex-step="1" aria-label="Aumentar quantidade da habilidade ${i+1}" aria-controls="graExQty${i}">▲</button><button type="button" data-ex-step="-1" aria-label="Diminuir quantidade da habilidade ${i+1}" aria-controls="graExQty${i}">▼</button></div></div><small>De 1 a ${count}</small></div></div>`;
+    const candidates=skillCandidates(skill),count=candidates.length,adapted=candidates.filter(isAdapted).length,was=previous.has(skill),qty=Math.min(count,previous.get(skill)||1);
+    return `<div class="gra-exgen-skill-row"><label class="gra-exgen-skill-check" for="graExSkill${i}"><input id="graExSkill${i}" type="checkbox" data-ex-skill value="${esc(skill)}" ${was?'checked':''}><span class="gra-exgen-skill-copy">${esc(skill)}<small>${count} item(ns) · ${count-adapted} sem adaptação · ${adapted} adaptado(s)</small></span></label><div class="gra-exgen-row-quantity"><label for="graExQty${i}">Quantidade</label><div class="gra-exgen-stepper"><input id="graExQty${i}" data-ex-qty type="number" min="1" step="1" max="${count}" value="${qty}" ${was?'':'disabled'}><div class="gra-exgen-stepper-buttons"><button type="button" data-ex-step="1" aria-label="Aumentar quantidade da habilidade ${i+1}" aria-controls="graExQty${i}">▲</button><button type="button" data-ex-step="-1" aria-label="Diminuir quantidade da habilidade ${i+1}" aria-controls="graExQty${i}">▼</button></div></div><small>De 1 a ${count}</small></div></div>`;
   }).join('');
   qs('#graExSkillChoices').innerHTML=choices||'<p class="gra-exgen-empty">Nenhum item de compatibilidade Alta disponível com este filtro. Marque a opção de incluir adaptações, se houver.</p>';
   updateQuantity();
@@ -154,9 +151,9 @@ function openModal(level){
   <div class="gra-exgen-note" id="graExCoverage"></div><fieldset class="gra-exgen-multi-field"><legend>Selecione uma ou mais habilidades</legend><div id="graExSkillChoices"></div></fieldset>
   <p id="graExSkillAvailability" aria-live="polite"></p>
   <label class="gra-exgen-option"><input id="graExRandomize" type="checkbox" checked><span><b>Variar as questões disponíveis</b><small>Sorteia entre os itens de compatibilidade Alta de cada habilidade selecionada.</small></span></label>
-  <p class="gra-exgen-note">O PDF com gabarito usa exclusivamente itens com respostas conferidas. Para ditados, as orientações e respostas ficam em páginas separadas, destinadas ao aplicador.</p><p id="graExKeyStatus" class="gra-exgen-note" aria-live="polite"></p>
-  <p class="gra-exgen-error" id="graExGenError" role="alert"></p><div class="gra-exgen-actions"><button class="gra-exgen-cancel" type="button" data-exgen-cancel>Cancelar</button><button class="gra-exgen-ok" type="button" data-exgen-ok disabled>Gerar PDF</button><button class="gra-exgen-key" type="button" data-exgen-key disabled>Gerar PDF com gabarito</button></div>`;
-  body.querySelector('[data-exgen-cancel]').addEventListener('click',closeModal);body.querySelector('[data-exgen-ok]').addEventListener('click',()=>generateFromModal(false));body.querySelector('[data-exgen-key]').addEventListener('click',()=>generateFromModal(true));
+  <p class="gra-exgen-note">Para ditados, as orientações ficam disponíveis separadamente, na janela após a geração do PDF, para uso do aplicador.</p>
+  <p class="gra-exgen-error" id="graExGenError" role="alert"></p><div class="gra-exgen-actions"><button class="gra-exgen-cancel" type="button" data-exgen-cancel>Cancelar</button><button class="gra-exgen-ok" type="button" data-exgen-ok disabled>Gerar PDF</button></div>`;
+  body.querySelector('[data-exgen-cancel]').addEventListener('click',closeModal);body.querySelector('[data-exgen-ok]').addEventListener('click',()=>generateFromModal());
   qs('#graExIncludeAdapted').addEventListener('change',e=>{const previous=selectionState();active.allowAdapted=e.target.checked;renderChoices(previous)});
   const chooser=qs('#graExSkillChoices');chooser.addEventListener('change',e=>updateQuantity(e.target));chooser.addEventListener('input',()=>updateQuantity());
   chooser.addEventListener('click',e=>{const btn=e.target.closest('[data-ex-step]');if(!btn||btn.disabled)return;const inp=btn.closest('.gra-exgen-skill-row').querySelector('[data-ex-qty]');inp.value=String(Math.max(1,Math.min(Number(inp.max),(Number(inp.value)||1)+Number(btn.dataset.exStep))));inp.dispatchEvent(new Event('input',{bubbles:true}))});
@@ -258,17 +255,10 @@ function buildPdf(jpegs,w=1240,h=1754){
   for(let i=0;i<pageCount;i++){const p=3+i*3,c=p+1,im=p+2;obj(p,()=>pushTxt(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im${i+1} ${im} 0 R >> >> /Contents ${c} 0 R >>`));const cs=textBytes(`q\n595 0 0 842 0 0 cm\n/Im${i+1} Do\nQ\n`);obj(c,()=>{pushTxt(`<< /Length ${cs.length} >>\nstream\n`);push(cs);pushTxt('endstream')});const jb=jpegs[i];obj(im,()=>{pushTxt(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jb.length} >>\nstream\n`);push(jb);pushTxt('\nendstream')})}
   const xref=pos;pushTxt(`xref\n0 ${objCount+1}\n0000000000 65535 f \n`);for(let i=1;i<=objCount;i++)pushTxt(String(offsets[i]||0).padStart(10,'0')+' 00000 n \n');pushTxt(`trailer\n<< /Size ${objCount+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});
 }
-function drawAnswerPages(items,y,c,level){
-  const W=1240,H=1754,pages=[];let cv,x,yy,page=0;
-  function finish(){if(!cv)return;x.font='16px Arial';x.fillStyle='#506a7b';x.fillText('Gabarito reservado ao professor/aplicador · '+page,W-555,H-38);pages.push(dataUrlBytes(cv.toDataURL('image/jpeg',0.91)));cv.width=cv.height=1}
-  function newPage(){finish();page++;cv=document.createElement('canvas');cv.width=W;cv.height=H;x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#123f61';x.fillRect(0,0,W,130);x.fillStyle='#fff';x.font='700 32px Arial';x.fillText('GABARITO — USO DO PROFESSOR',55,54);x.font='22px Arial';x.fillText(`${y}º ano · ${compLabel(c)} · ${levelLabel(level)} · ${release}`,55,95);x.fillStyle='#425f73';x.font='20px Arial';x.fillText('Respostas conferidas. Não entregar estas páginas aos estudantes.',55,170);yy=214}
-  newPage();items.forEach((it,i)=>{const head=`Atividade ${i+1} · ${it.question||'Questão'}`;x.font='700 23px Arial';const hlines=wrapText(x,head,W-116);x.font='22px Arial';const alines=wrapText(x,it.answer_key,W-116),prompt=it.applicator_prompt?wrapText(x,'Orientação ao aplicador: '+it.applicator_prompt,W-116):[];const exp=it.answer_explanation?wrapText(x,it.answer_explanation,W-116):[];const size=hlines.length*30+(alines.length+prompt.length+exp.length)*29+44;if(yy+size>H-90)newPage();x.font='700 23px Arial';x.fillStyle='#123f61';for(const l of hlines){x.fillText(l,58,yy);yy+=30}x.font='22px Arial';x.fillStyle='#1e293b';for(const l of alines){x.fillText(l,58,yy);yy+=29}x.fillStyle='#506a7b';for(const l of [...prompt,...exp]){x.fillText(l,58,yy);yy+=29}yy+=9;x.strokeStyle='#dce7ee';x.beginPath();x.moveTo(58,yy);x.lineTo(W-58,yy);x.stroke();yy+=35});finish();return pages;
-}
-async function generatePdf(items,y,c,level,onProgress,signal,withKey=false){
+async function generatePdf(items,y,c,level,onProgress,signal){
   const jpg=[];throwIfAborted(signal);
   if(y==='2'&&c==='MT')throw new Error('Esta geração de itens não utiliza a escala de Matemática do 2º ano.');
   if(!items.length||items.some(it=>!eligibleItem(it)))throw new Error('Seleção vazia ou exercício bloqueado pela revisão de conteúdo.');
-  if(withKey&&items.some(it=>!hasKey(it)))throw new Error('Há itens sem gabarito conferido.');
   items=items.slice().sort(compatibilityOrder);
   const pages=items.flatMap((item,index)=>{
     const support=item.pages?.length?item.pages:[{image:item.image,source_page:item.source_page,crop:item.crop}];
@@ -282,24 +272,24 @@ async function generatePdf(items,y,c,level,onProgress,signal,withKey=false){
     // Timers continue working when animation frames are suspended in a background tab.
     await new Promise(r=>setTimeout(r,0));
   }
-  throwIfAborted(signal);if(withKey)jpg.push(...drawAnswerPages(items,y,c,level));return buildPdf(jpg);
+  throwIfAborted(signal);return buildPdf(jpg);
 }
-function filename(y,c,level,count,withKey=false){return `Atividades_SAEB_${y}ano_${c}_Nivel_${level}_${count}ex${withKey?"_com_gabarito":""}.pdf`}
+function filename(y,c,level,count){return `Atividades_SAEB_${y}ano_${c}_Nivel_${level}_${count}ex.pdf`}
 function forceDownload(blob,name){
   try{if(navigator.msSaveOrOpenBlob){navigator.msSaveOrOpenBlob(blob,name);return true}}catch(_){}
   try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2500);return true}catch(_){return false}
 }
-async function generateFromModal(withKey=false){
+async function generateFromModal(){
   if(!active.items?.length||generation)return;const body=qs('#graExGenBody');let chosen;
-  try{chosen=resolveSelection(withKey).sort(compatibilityOrder)}catch(err){const note=body.querySelector('#graExGenError');if(note){note.innerHTML=`<b style="color:#a61f1f">${esc(err.message||err)}</b>`;note.scrollIntoView({block:'nearest'})}return}
+  try{chosen=resolveSelection().sort(compatibilityOrder)}catch(err){const note=body.querySelector('#graExGenError');if(note){note.innerHTML=`<b style="color:#a61f1f">${esc(err.message||err)}</b>`;note.scrollIntoView({block:'nearest'})}return}
   if(!chosen.length)return;
   const snapshot={y:active.y,c:active.c,level:active.level},ticket=session,controller=new AbortController();generation=controller;jobStats.started++;
   const current=()=>ticket===session&&generation===controller&&!controller.signal.aborted;
   body.innerHTML='<div class="gra-exgen-loading"><span class="gra-exgen-spinner"></span><span>Gerando o PDF com os exercícios selecionados...</span></div>';
   try{
-    const blob=await generatePdf(chosen,snapshot.y,snapshot.c,snapshot.level,(done,total)=>{if(!current())return;const t=body.querySelector('.gra-exgen-loading span:last-child');if(t)t.textContent=`Gerando PDF... ${done}/${total}`},controller.signal,withKey);
-    if(!current())return;releasePreview();blobUrl=URL.createObjectURL(blob);const name=filename(snapshot.y,snapshot.c,snapshot.level,chosen.length,withKey);
-    body.innerHTML=`<div class="gra-exgen-ready"><b>PDF ${withKey?"com gabarito ":""}gerado com sucesso.</b>${chosen.length} exercício${chosen.length===1?'':'s'} · ${chosen.filter(x=>x.compatibility==='Alta').length} Alta Compatibilidade · ${chosen.filter(x=>x.compatibility==='Parcial').length} Compatibilidade Parcial.<br>${chosen.filter(isAdapted).length} adaptado(s). ${withKey?"Gabarito completo nas últimas páginas, para uso do aplicador.":"Sem gabarito no documento."}<br>Textos e figuras de apoio acompanham a atividade; um exercício pode ocupar várias páginas.</div>${applicatorNotes(chosen)}<div class="gra-exgen-actions"><button class="gra-exgen-cancel" type="button" data-exgen-cancel>Fechar</button><a class="gra-exgen-open" href="${blobUrl}" target="_blank" rel="noopener">Abrir PDF</a><button class="gra-exgen-download" type="button" data-exgen-download>Baixar PDF</button></div>`;
+    const blob=await generatePdf(chosen,snapshot.y,snapshot.c,snapshot.level,(done,total)=>{if(!current())return;const t=body.querySelector('.gra-exgen-loading span:last-child');if(t)t.textContent=`Gerando PDF... ${done}/${total}`},controller.signal);
+    if(!current())return;releasePreview();blobUrl=URL.createObjectURL(blob);const name=filename(snapshot.y,snapshot.c,snapshot.level,chosen.length);
+    body.innerHTML=`<div class="gra-exgen-ready"><b>PDF gerado com sucesso.</b>${chosen.length} exercício${chosen.length===1?'':'s'} · ${chosen.filter(x=>x.compatibility==='Alta').length} Alta Compatibilidade · ${chosen.filter(x=>x.compatibility==='Parcial').length} Compatibilidade Parcial.<br>${chosen.filter(isAdapted).length} adaptado(s).<br>Textos e figuras de apoio acompanham a atividade; um exercício pode ocupar várias páginas.</div>${applicatorNotes(chosen)}<div class="gra-exgen-actions"><button class="gra-exgen-cancel" type="button" data-exgen-cancel>Fechar</button><a class="gra-exgen-open" href="${blobUrl}" target="_blank" rel="noopener">Abrir PDF</a><button class="gra-exgen-download" type="button" data-exgen-download>Baixar PDF</button></div>`;
     body.querySelector('[data-exgen-cancel]')?.addEventListener('click',closeModal);body.querySelector('[data-exgen-download]')?.addEventListener('click',()=>forceDownload(blob,name));active.lastBlob=blob;active.lastName=name;jobStats.completed++;
   }catch(err){
     if(err?.name==='AbortError'){jobStats.cancelled++;return}jobStats.failed++;
@@ -320,6 +310,6 @@ function observe(){
   window.addEventListener('pagehide',cancelGeneration);
 }
 async function testPdf(y='2',c='LP',level='4',n=1){const items=mergeItems(BANK[`${y}|${c}|${level}`]||[]).sort((a,b)=>(a.compatibility==='Alta'?0:1)-(b.compatibility==='Alta'?0:1)).slice(0,n);return generatePdf(items,y,c,level)}
-function boot(){observe();window.__GRA_V436_EXERCISES__={version:release,bank:BANK,isAdapted,hasKey,filterAvailable,decorateDrawer,openModal,testPdf,buildPdf,generatePdf,relatedSkills,forceDownload,itemsFor,skillInventory,selectDiverse,selectOnePerSkill,resolveSelection,skillCandidates,audit(){return {...jobStats,generating:!!generation,hasPreview:!!blobUrl}}}}
+function boot(){observe();window.__GRA_V436_EXERCISES__={version:release,bank:BANK,isAdapted,filterAvailable,decorateDrawer,openModal,testPdf,buildPdf,generatePdf,relatedSkills,forceDownload,itemsFor,skillInventory,selectDiverse,selectOnePerSkill,resolveSelection,skillCandidates,audit(){return {...jobStats,generating:!!generation,hasPreview:!!blobUrl}}}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();

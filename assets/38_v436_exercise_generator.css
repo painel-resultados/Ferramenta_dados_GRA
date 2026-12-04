@@ -75,5 +75,5 @@ body.gra-exgen-open{overflow:hidden!important}
 
 /* Hotfix .438 20261006d: somente habilidades com itens Alta na lista de seleção. */
 
-/* v447 — escolha explícita de adaptações e gabarito. */
-.gra-exgen-adapt-option{font-size:14px;margin-bottom:12px;border-color:#9bb9cb;background:#f7fbfd}.gra-exgen-adapt-option input{width:19px;height:19px;flex:0 0 19px}.gra-exgen-adapt-option b{font-size:14px}.gra-exgen-adapt-option small{font-size:12px;color:#3c596b}.gra-exgen-key{border:1px solid #175c87;background:#175c87;color:#fff}.gra-exgen-key:disabled{opacity:.45;cursor:not-allowed}.gra-exgen-key:focus-visible,.gra-exgen-ok:focus-visible{outline:3px solid #88bded;outline-offset:2px}#graExKeyStatus{font-size:12px}#graExCoverage{font-size:12px;color:#385b71}.gra-exgen-actions{align-items:center}@media(max-width:520px){.gra-exgen-actions>button{flex:1 1 auto;min-height:42px}.gra-exgen-key{white-space:normal}}
+/* v447 — escolha explícita de adaptações. */
+.gra-exgen-adapt-option{font-size:14px;margin-bottom:12px;border-color:#9bb9cb;background:#f7fbfd}.gra-exgen-adapt-option input{width:19px;height:19px;flex:0 0 19px}.gra-exgen-adapt-option b{font-size:14px}.gra-exgen-adapt-option small{font-size:12px;color:#3c596b}.gra-exgen-ok:focus-visible{outline:3px solid #88bded;outline-offset:2px}#graExCoverage{font-size:12px;color:#385b71}.gra-exgen-actions{align-items:center}@media(max-width:520px){.gra-exgen-actions>button{flex:1 1 auto;min-height:42px}}
