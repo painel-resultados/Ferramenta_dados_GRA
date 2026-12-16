@@ -10,6 +10,7 @@
  const titles={LP:'Língua Portuguesa',MT:'Matemática',CN:'Ciências da Natureza',Geografia:'Geografia','História':'História',CH:'Ciências Humanas'};
  const colors={'LP':'#1670b8','MT':'#15835b','CN':'#db8621','Geografia':'#8d58c7','História':'#d34b68','CH':'#19a3aa'};
  const ADRS=['ADR 1','ADR 2','ADR 3']; // lista mutável apenas para o intervalo da aba ADR
+ const agentPalette=['#12385d','#1c79b8','#1d8f68','#d9861c','#8b5cf6','#ef4444','#0ea5a4','#6366f1','#f59e0b','#10b981','#ec4899','#7c3aed','#14b8a6','#f97316','#64748b'];
  const CRE_LINES='__gra_adr_cre_lines__';
  const crePalette=['#12385d','#1c79b8','#1d8f68','#d9861c','#8b5cf6','#ef4444','#0ea5a4','#6366f1','#c07908','#b6407c','#55748b'];
  const style=`
@@ -270,6 +271,50 @@
    method.innerHTML=perCre?'<strong>Critério de cálculo:</strong> Cada linha representa uma CRE no componente, ano e indicador selecionados. Em cada regional, somente escolas com o indicador disponível em todas as ADRs comparáveis dessa CRE integram a média. Cada ADR é ponderada pelo número de estudantes avaliados (sem atribuir peso a registros sem avaliados). CREs com menos de duas ADRs comparáveis são omitidas. Ausência de resultado é indicada por “—”, jamais como 0%. A opção respeita o Master e o filtro de prioridade.': `<strong>Critério de cálculo:</strong> LP e Matemática usam o percentual de estudantes no indicador <strong>${perfMetric}</strong> selecionado; Ciências da Natureza, Geografia e História usam o <strong>percentual de acerto total</strong>. São indicadores distintos, ${split?'apresentados em gráficos separados para evitar interpretações equivocadas':'explicitados individualmente'}. Cada componente utiliza as mesmas escolas com informação válida em todas as ADRs disponíveis para ele; o resultado de cada ADR é ponderado pelo número de estudantes avaliados. Ausências aparecem como “—”, nunca como 0%. A tabela explicita a métrica de cada linha.`;
    updateVisibility();
  }
+
+ function seriesForAgents(rows,comp,metric){
+   const subset=rows.filter(r=>r.componente===comp);
+   const agent=r=>adrRowAgent(r);
+   const names=[...new Set(rows.map(agent).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
+   const pair=adrMainPair(), key=r=>String(`${r.regional||''}|${r.escola||''}`).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+   return names.map((name,i)=>{
+     const rs=subset.filter(r=>agent(r)===name), coverage=new Map();
+     rs.forEach(r=>{if(!r.escola||!adrHasValue(r[metric]))return;const k=key(r);if(!coverage.has(k))coverage.set(k,new Set());coverage.get(k).add(r.adr)});
+     const paired=new Set([...coverage].filter(([,ed])=>pair.every(a=>ed.has(a))).map(([k])=>k));
+     const values=ADRS.map(a=>adrWeightAvg(rs.filter(r=>r.adr===a&&paired.has(key(r))&&adrHasValue(r[metric])),metric));
+     return {key:name,label:name,color:agentPalette[i%agentPalette.length],metric,values,schools:paired.size};
+   }).filter(s=>s.schools&&pair.every(a=>adrHasValue(s.values[ADRS.indexOf(a)])));
+ }
+ function agentSvg(data){
+   const flat=data.flatMap(s=>s.values).filter(v=>v!==null&&Number.isFinite(v));
+   const min=Math.max(0,Math.min(...flat)-5),max=Math.min(100,Math.max(...flat)+5);
+   const W=760,H=280,L=54,R=28,T=24,B=44;
+   const X=i=>L+(W-L-R)*i/Math.max(1,ADRS.length-1),Y=v=>H-B-(H-T-B)*(v-min)/(max-min||1);
+   const grid=[0,.25,.5,.75,1].map(t=>{const v=min+(max-min)*t;return `<g><line x1="${L}" y1="${Y(v)}" x2="${W-R}" y2="${Y(v)}" stroke="#e4edf5"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end" fill="#7b8da0" font-size="11">${fmt(v)}</text></g>`}).join('');
+   const lines=data.map((s,i)=>{let segments=[],seg=[];s.values.forEach((v,j)=>{if(v===null){if(seg.length)segments.push(seg);seg=[]}else seg.push(`${X(j)},${Y(v)}`)});if(seg.length)segments.push(seg);
+     const paths=segments.map(p=>`<polyline class="adr-progress-line" points="${p.join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${p.join(' ')}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke"/>`).join('');
+     return `<g class="adr-progress-series" data-progress-idx="${i}" style="cursor:pointer;transition:opacity .18s,filter .18s">${paths}${s.values.map((v,j)=>v===null?'':`<circle cx="${X(j)}" cy="${Y(v)}" r="4.2" fill="${s.color}" stroke="white" stroke-width="1.3"><title>${esc(s.label)} · ${ADRS[j]}: ${fmt(v)}</title></circle>`).join('')}</g>`;
+   }).join('');
+   return `<svg class="adr-expandable-chart" viewBox="0 0 ${W} ${H}" aria-label="Progressão por agente">${grid}${lines}${ADRS.map((a,i)=>`<text x="${X(i)}" y="${H-14}" text-anchor="middle" fill="#6c8192" font-size="12">${a}</text>`).join('')}</svg>`;
+ }
+ function bindAgentPanel(panel,initial=null,expanded=false){
+   let selected=initial;
+   const apply=()=>{panel.querySelectorAll('.adr-progress-series').forEach(el=>{const yes=el.dataset.progressIdx===selected;el.style.opacity=selected===null||yes?'1':'.13';el.style.filter=yes?'drop-shadow(0 5px 12px rgba(18,56,93,.26))':'none';el.querySelectorAll('.adr-progress-line').forEach(l=>l.setAttribute('stroke-width',yes?'5.2':'2.6'))});panel.querySelectorAll('.adr-progress-legend').forEach(el=>{const yes=el.dataset.progressIdx===selected;el.setAttribute('aria-pressed',String(yes));el.style.background=yes?'#edf7ff':'#fff';el.style.borderColor=yes?'#7fb4d8':'#d8e6f1';el.style.fontWeight=yes?'900':'800';el.style.boxShadow=yes?'0 8px 18px rgba(14,90,145,.13)':'none'})};
+   panel.onclick=e=>{const hit=e.target.closest('[data-progress-idx]');if(hit){e.stopPropagation();const k=hit.dataset.progressIdx;selected=k==='*'||k===selected?null:k;apply();return}if(!expanded&&e.target.closest('svg,.adr-agent-expand')){e.stopPropagation();const modal=adrEnsureProgressModal(),body=modal.querySelector('.adr-progress-modal-body');body.innerHTML=panel.innerHTML;bindAgentPanel(body,selected,true);modal.classList.add('open')}};apply();
+ }
+ function drawAgents(rows,sc,metric){
+   const comps=[...new Set(rows.map(r=>r.componente))].sort((a,b)=>compOrder.indexOf(a)-compOrder.indexOf(b));
+   const panels=comps.map(c=>{const m=['LP','MT'].includes(c)?metric:'acerto';return {c,m,data:seriesForAgents(rows,c,m)}});
+   const plot=$('adrAllChartPlot');plot.classList.toggle('adr-all-split',panels.length>1);
+   $('adrAllChartTitle').textContent=`Progressão por agente — CRE ${String(sc.cre).padStart(2,'0')}`;
+   $('adrAllChartSubtitle').textContent=`${$('adrAno').value} · ${ADRS.join(' → ')}. Clique na linha ou legenda para destacar; clique no fundo do gráfico para expandir.`;
+   plot.innerHTML=panels.map(p=>`<section class="adr-all-plot-panel adr-agent-panel"><h4>${esc(titles[p.c]||p.c)}</h4><p class="adr-plot-metric">Indicador: <strong>${esc(adrMetricLabel(p.m))}</strong></p>${p.data.length?agentSvg(p.data)+'<div class="adr-plot-legend"><button class="adr-progress-legend" data-progress-idx="*">Mostrar todas</button>'+p.data.map((s,i)=>`<button class="adr-progress-legend" data-progress-idx="${i}"><span class="swatch" style="background:${s.color}"></span>${esc(s.label)}</button>`).join('')+'</div><button type="button" class="adr-agent-expand" style="margin-top:8px">Expandir gráfico</button>':'<div class="adr-empty">Sem resultados pareados neste intervalo.</div>'}</section>`).join('')||'<div class="adr-empty">Sem componentes disponíveis.</div>';
+   plot.querySelectorAll('.adr-agent-panel').forEach(p=>bindAgentPanel(p));
+   $('adrAllChartLegend').innerHTML='';$('adrAllChartLegend').style.display='none';
+   $('adrAllChartTable').innerHTML=`<table><thead><tr><th>Componente / agente</th>${ADRS.map(a=>`<th>${a}</th>`).join('')}<th>Variação</th><th>Escolas pareadas</th></tr></thead><tbody>${panels.flatMap(p=>p.data.map(s=>`<tr><td>${esc(p.c)} · ${esc(s.label)}</td>${s.values.map(v=>`<td>${fmt(v)}</td>`).join('')}<td>${delta(s)}</td><td>${s.schools}</td></tr>`)).join('')}</tbody></table>`;
+   $('adrAllMethod').textContent='Cada linha representa o conjunto de escolas do agente pareadas nas ADRs inicial e final do intervalo, usando a mesma média ponderada da progressão individual. Componentes sem indicador de desempenho usam acerto total. Ausência não equivale a zero.';
+ }
+
  function render(){
    if(updating)return;
    ensure();const section=$('adrs');if(!section||!$('adrMode'))return;
@@ -294,6 +339,7 @@
      if(chosen==='ALL'||perCre||perSchool){
        const metric=$('adrMetric')?.value||'adequado';
        const key=[$('adrAno')?.value,sc.scope,sc.school,sc.cre,sc.agent,$('adrPriority')?.value,$('adrEvolucao')?.value,metric,chosen,rows.length].join('|');if(signature!==key){chosenLines.clear();chosenGroupLines.desempenho.clear();chosenGroupLines.acerto.clear();signature=key}
+       if(chosen==='ALL'&&sc.scope==='CRE'&&sc.cre===2&&($('adrAgente')?.value||'')===''){const qRaw=$('adrSearch')?.value||'',q=norm(qRaw);const filtered=q?rows.filter(r=>norm(`${r.escola} ${r.regional} ${adrRowAgent(r)} ${adrRowTerritorio(r)} ${r.adr} ${r.ano} ${r.componente} ${r.fonte} ${prioritySearchText(r.escola,r.regional)}`).includes(q)):rows;drawAgents(filtered,sc,metric);return;}
        draw(perCre?seriesForCres(rows,chosen,metric):seriesForScope(rows,sc.scope,sc.school,sc.agent,metric).filter(x=>chosen==='ALL'||x.key===chosen),sc,perCre?'cres':'components');
      }
    }catch(e){console.error('[ADR componentes HF6] Falha ao renderizar',e);const card=$('adrAllChartPlot');if(card)card.innerHTML='<div class="adr-empty">Não foi possível gerar a comparação. Verifique o recorte selecionado.</div>'}
@@ -312,7 +358,7 @@
    let searchTimer=0;document.addEventListener('input',e=>{if(e.target?.id==='adrSearch'){clearTimeout(searchTimer);searchTimer=setTimeout(render,140)}},true);
    document.addEventListener('click',e=>{if(e.target.closest?.('button[data-section="adrs"]'))setTimeout(render,140)},true);
    setTimeout(render,250);
-   window.__GRA_ADR_ALL_COMPONENTS__={version:'v441-HF18-ADR3-ESCOLAS',render,seriesForScope,seriesForCres,baseRows,scopeState,get selected(){return chosen}};
+   window.__GRA_ADR_ALL_COMPONENTS__={version:'v448-HF-AGENTES-MULTI',render,seriesForAgents,seriesForScope,seriesForCres,baseRows,scopeState,get selected(){return chosen}};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
