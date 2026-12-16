@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  if(window.__GRA_V444_SKILL_EVOLUTION__)return;
- const V=window.GRA_RELEASE_VERSION, ADRS=['ADR 1','ADR 2','ADR 3'];
+ const V=window.GRA_RELEASE_VERSION, ADRS=['ADR 1','ADR 2','ADR 3','ADR 4'];
  const $=id=>document.getElementById(id);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const canon=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -109,7 +109,7 @@
  }
  function plot(values){
    const W=1040,H=346,L=90,R=70,T=54,B=65;
-   const x=i=>L+(W-L-R)*(i/2),y=v=>H-B-(H-T-B)*v/100;
+   const x=i=>L+(W-L-R)*(i/(ADRS.length-1)),y=v=>H-B-(H-T-B)*v/100;
    const ticks=[0,20,40,60,80,100];
    const grid=ticks.map(n=>`<g><line x1="${L}" y1="${y(n)}" x2="${W-R}" y2="${y(n)}" stroke="#e2ebf4" stroke-width="1.2"/><text x="${L-18}" y="${y(n)+6}" text-anchor="end" font-size="16" fill="#506b82">${n}%</text></g>`).join('');
    // No line bridging a missing intermediate ADR: only adjacent existing measurements.
@@ -357,7 +357,7 @@
  const year=document.getElementById('graSkillYear'),comp=document.getElementById('graSkillComp');
  year.insertAdjacentHTML('afterbegin','<option value="all">Todos os anos</option>');
  comp.insertAdjacentHTML('afterbegin','<option value="all">Todos os componentes</option>');
- const pair=document.getElementById('graSkillPair');pair.insertAdjacentHTML('beforebegin','<select id="graSkillEdition" aria-label="Edição da ADR"><option value="all">Todas as ADRs</option><option value="ADR 1">ADR 1</option><option value="ADR 2">ADR 2</option><option value="ADR 3">ADR 3</option></select>');
+ const pair=document.getElementById('graSkillPair');pair.insertAdjacentHTML('beforebegin','<select id="graSkillEdition" aria-label="Edição da ADR"><option value="all">Todas as ADRs</option><option value="ADR 1">ADR 1</option><option value="ADR 2">ADR 2</option><option value="ADR 3">ADR 3</option><option value="ADR 4">ADR 4</option></select>');
  pair.parentElement.classList.add('gra-skill-pair-field');
  const status=document.getElementById('graSkillStatus');
  status.insertAdjacentHTML('afterend','<div class="gra-skill-list-head"><h4 id="graSkillListTitle">Lista de habilidades</h4><div class="gra-skill-order" role="group" aria-label="Ordenar habilidades"><button type="button" data-skill-sort="desc" aria-label="Ordenar do maior para o menor" title="Maior primeiro">↑</button><button type="button" data-skill-sort="asc" aria-label="Ordenar do menor para o maior" title="Menor primeiro">↓</button></div></div>');
@@ -371,14 +371,14 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
  const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const fmt=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:1});
- const pairs={12:[0,1],23:[1,2],13:[0,2],123:[0,1,2]};
+ const pairs={12:[0,1],23:[1,2],13:[0,2],123:[0,1,2],14:[0,3],24:[1,3],34:[2,3],234:[1,2,3],1234:[0,1,2,3]};
  let sortDirection='asc';
  let visibleCount=120;
- const compNames={LP:'Língua Portuguesa',MT:'Matemática',CN:'Ciências',GEO:'Geografia',HIS:'História'};
+ const compNames={LP:'Língua Portuguesa',MT:'Matemática',CN:'Ciências',GEO:'Geografia',HIS:'História',Geografia:'Geografia','História':'História'};
  function line(item,indices){
    const names=indices.map(i=>'ADR '+(i+1)),data=indices.map(i=>item.values[i]);
    const y=v=>95-Number(v)*.7,color=item.trend==='up'?'#16865f':item.trend==='down'?'#b34444':'#60798c';
-   const xs=indices.length===3?[55,180,305]:[55,305];
+   const xs=indices.map((_,i)=>55+i*250/(indices.length-1));
    const path=data.map((d,i)=>i?'<line x1="'+xs[i-1]+'" y1="'+y(data[i-1].value)+'" x2="'+xs[i]+'" y2="'+y(d.value)+'" stroke="'+color+'" stroke-width="4" stroke-linecap="round"/>':'').join('');
    const points=data.map((d,i)=>'<circle cx="'+xs[i]+'" cy="'+y(d.value)+'" r="6" fill="'+color+'"/><text x="'+xs[i]+'" y="'+Math.max(16,y(d.value)-12)+'" text-anchor="middle">'+fmt(d.value)+'%</text><text x="'+xs[i]+'" y="127" text-anchor="middle">'+names[i]+'</text>').join('');
    return '<svg class="gra-skill-line" viewBox="0 0 360 140" role="img" aria-label="Gráfico de linhas: '+data.map((d,i)=>names[i]+' '+fmt(d.value)+' por cento').join('; ')+'" xmlns="http://www.w3.org/2000/svg"><line x1="40" y1="95" x2="320" y2="95" stroke="#dde7ee"/>'+path+points+'</svg>';
@@ -401,14 +401,14 @@
    const scope=window.__GRA_V444_SKILL_EVOLUTION__.scoped(year,comp).filter(r=>!school||(norm(r.escola)===norm(school.name)&&norm(r.regional||r.cre)===norm(school.cre)));
    const matched=new Map(),grouped=new Map();
    for(const r of scope){
-     const index=Number(r.adr?.match(/\d+/)?.[0])-1;if(index<0||index>2)continue;
+     const index=Number(r.adr?.match(/\d+/)?.[0])-1;if(index<0||index>3)continue;
      for(const h of r.habilidades||[]){
        const v=Number(h.valor);if(h.valor==null||h.valor===''||!Number.isFinite(v)||v<0||v>100)continue;
        const mk=r.adr+'|'+h.codigo;let m=matched.get(mk);
        if(m===undefined){m=window.__GRA_V444_SKILL_EVOLUTION__.match(h.codigo,year,comp,r.adr);matched.set(mk,m)}
        if(!m.origin)continue;
        const id=m.origin.code+'|'+m.origin.description;
-       if(!grouped.has(id))grouped.set(id,{code:m.origin.original,description:m.origin.text,match:m.matches,values:[null,null,null]});
+       if(!grouped.has(id))grouped.set(id,{code:m.origin.original,description:m.origin.text,match:m.matches,values:[null,null,null,null]});
        const item=grouped.get(id),cell=item.values[index]||{sum:0,weight:0,schools:new Set()};
        const weight=Number(r.avaliados)>0?Number(r.avaliados):1;
        cell.sum+=v*weight;cell.weight+=weight;cell.schools.add((r.regional||r.cre||'')+'|'+r.escola);item.values[index]=cell;

@@ -43,7 +43,7 @@
  function scopedRows(raw,mode,component){
    const year=$('adrAno')?.value||'',adr=$('adrSelect')?.value||'',cre=Number($('regionalScopeSelect')?.value||0);
    const pairCode=$('adrEvolucao')?.value||'13';
-   const interval=mode==='progressao'&&pairCode!=='13'?new Set(pairCode==='12'?['ADR 1','ADR 2']:['ADR 2','ADR 3']):null;
+   const interval=mode==='progressao'?new Set(window.adrEditionsForInterval(pairCode)):null;
    const agent=$('adrAgente')?.value||'',priority=$('adrPriority')?.value==='sim';
    const q=normalized($('adrSearch')?.value||'');
    const selected=normalized(window.__GRA_SELECTED_SCHOOL__||'');

@@ -275,7 +275,7 @@
    ensure();const section=$('adrs');if(!section||!$('adrMode'))return;
    const progress=$('adrMode').value==='progressao';
    const code=$('adrEvolucao')?.value||'13';
-   ADRS.splice(0,ADRS.length,...(code==='12'?['ADR 1','ADR 2']:code==='23'?['ADR 2','ADR 3']:['ADR 1','ADR 2','ADR 3']));
+   ADRS.splice(0,ADRS.length,...(window.adrEditionsForInterval(code)));
    section.classList.toggle('adr-multi-progression',progress);
    const requestedCreLines=$('adrAgente')?.value===CRE_LINES;
    section.classList.toggle('adr-multi-all',progress&&(chosen==='ALL'||requestedCreLines&&chosen!=='ALL'));

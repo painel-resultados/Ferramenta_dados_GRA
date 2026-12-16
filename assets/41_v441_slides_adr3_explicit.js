@@ -128,7 +128,7 @@ function adrEvolution(groups){
  const byYear=new Map();
  for(const rs of groups){const r=rs[0];if(r.type!=='adr')continue;
   const yr=String(r.year),component=r.component,adr=r.assessment;
-  if(!/^ADR [123]$/.test(adr))continue;
+  if(!/^ADR [1234]$/.test(adr))continue;
   if(!byYear.has(yr))byYear.set(yr,new Map());
   const byComp=byYear.get(yr);
   if(!byComp.has(component))byComp.set(component,new Map());
@@ -225,9 +225,9 @@ function plan(rows,selection,s,individual=null){
  }
  return slides;
 }
-const ADR_ASSESSMENTS=['ADR 1','ADR 2','ADR 3'];
+const ADR_ASSESSMENTS=['ADR 1','ADR 2','ADR 3','ADR 4'];
 function options(rows){
- // Exibir ADR 1/2/3 de modo estável, INDEPENDENTEMENTE da avaliação ativa,
+ // Exibir as quatro ADRs de modo estável, INDEPENDENTEMENTE da avaliação ativa,
  // da busca ou da disponibilidade momentânea no carregamento.
  const otherAssessments=uniq(rows.map(r=>r.assessment)).filter(a=>!ADR_ASSESSMENTS.includes(a)).sort((a,b)=>a.localeCompare(b,'pt-BR'));
  return {assessments:[...ADR_ASSESSMENTS,...otherAssessments],years:uniq(rows.map(r=>r.year)).sort((a,b)=>order(a)-order(b)||a.localeCompare(b,'pt-BR')),components:uniq(rows.map(r=>r.component)).filter(c=>c!=='IDEB').sort((a,b)=>['LP','MT','CN','GEO','HIS','CH'].indexOf(a)-['LP','MT','CN','GEO','HIS','CH'].indexOf(b))}
@@ -283,8 +283,8 @@ function refresh(){
  state.selection=selection();state.plan=plan(state.rows,state.selection,state.scope,state.individual);
  const count=state.plan.length?state.plan.length+1:0;$('v441SlideCount').textContent=count?`Capa incluída · ${count} slides`:'Selecione avaliações, anos e conteúdo';
  $('v441SlideGenerate').textContent=`Gerar apresentação${count?' — '+count+' slides':''}`;$('v441SlideGenerate').disabled=!count;
- const adr3Available=state.rows.some(r=>r.assessment==='ADR 3');
- $('v441SlideHint').textContent=!adr3Available?'A opção ADR 3 está disponível. Este recorte ainda não possui registros da ADR 3 nos dados carregados; nenhum valor será inventado.':!availability.evolution?'ADR 3 disponível neste universo. Para exibir a evolução, selecione ao menos duas ADRs e a opção Evolução dos resultados.':'Evolução: Adequado LP/MT → Abaixo do Básico LP/MT → acerto total em Ciências, Geografia e História; até três ADRs, conforme as avaliações marcadas.';
+ const adr4Available=state.rows.some(r=>r.assessment==='ADR 4');
+ $('v441SlideHint').textContent=!adr4Available?'Este recorte não possui registros da ADR 4.':!availability.evolution?'Para exibir a evolução, selecione ao menos duas ADRs e a opção Evolução dos resultados.':'Evolução: Adequado LP/MT → Abaixo do Básico LP/MT → acerto total em Ciências, Geografia e História; até três ADRs, conforme as avaliações marcadas.';
 }
 function addText(slide,text,x,y,w,h,size=18,extra={}){slide.addText(text,{x,y,w,h,fontFace:'Aptos',fontSize:size,color:'19374F',margin:0,breakLine:false,fit:'shrink',...extra})}
 function renderDivider(slide,d,s){
@@ -407,13 +407,14 @@ function renderAdrTrend(slide,d){
  });
  // Cabeçalho e matriz tabular: linhas separadas evitam sobreposição de percentuais.
  const table={x:1.05,y:5.54,w:11.25,row:.31};
+ const columnWidth=(table.w-3.15)/n;
  slide.addShape('roundRect',{x:table.x,y:table.y,w:table.w,h:.43+d.series.length*table.row+.10,rectRadius:.05,line:{color:'E1E9EF',width:.9},fill:{color:'F8FBFD'}});
  addText(slide,'COMPONENTE',table.x+.20,table.y+.11,3,.20,9,{bold:true,color:'61788A'});
- d.adrs.forEach((a,i)=>addText(slide,a,table.x+3.15+i*2.63,table.y+.11,2.25,.20,9.5,{bold:true,align:'center',color:'61788A'}));
+ d.adrs.forEach((a,i)=>addText(slide,a,table.x+3.15+i*columnWidth,table.y+.11,columnWidth,.20,9.5,{bold:true,align:'center',color:'61788A'}));
  d.series.forEach((series,j)=>{const yy=table.y+.49+j*table.row,color=colors[series.component]||'176AA0';
   slide.addShape('ellipse',{x:table.x+.2,y:yy+.06,w:.11,h:.11,line:{color,transparency:100},fill:{color}});
   addText(slide,series.name,table.x+.41,yy,2.72,.24,10.5,{bold:true});
-  series.values.forEach((v,i)=>addText(slide,v===null?'—':fmt(v,'%'),table.x+3.15+i*2.63,yy,2.25,.25,11.5,{align:'center',bold:true,color}));
+  series.values.forEach((v,i)=>addText(slide,v===null?'—':fmt(v,'%'),table.x+3.15+i*columnWidth,yy,columnWidth,.25,11.5,{align:'center',bold:true,color}));
  });
 }
 function renderDeck(descriptors,s,selection){
@@ -439,7 +440,7 @@ async function generate(){
   const ppt=renderDeck(descriptors,state.scope,selection);if(ppt.slides.length!==descriptors.length+1)throw Error('A contagem dos slides não corresponde à seleção.');
   await H.preload();const compiled=await H.compile(ppt,e=>{if(run===session&&$('v441SlideProgress'))$('v441SlideProgress').textContent=e.message||'Gerando o PowerPoint…'});
   if(compiled.slideCount!==ppt.slides.length)throw Error('O compilador retornou uma quantidade diferente de slides.');
-  const filename=`Ferramenta_GRA_${state.scope.title.replace(/[^\p{L}\p{N}_-]/gu,'_').slice(0,95)}_v444.pptx`;
+  const filename=`Ferramenta_GRA_${state.scope.title.replace(/[^\p{L}\p{N}_-]/gu,'_').slice(0,95)}_${W.GRA_RELEASE_VERSION}.pptx`;
   W.__GRA_PPT_V441_LAST_AUDIT={scope:state.scope.title,selection,slides:ppt.slides.length,kinds:descriptors.map(d=>d.kind),adrTrends:descriptors.filter(d=>d.kind==='adr-trend').map(d=>({title:d.title,adrs:d.adrs,series:d.series.map(s=>({component:s.component,values:s.values}))}))};
   if(run===session){
    await H.save(compiled.blob,filename,null);
