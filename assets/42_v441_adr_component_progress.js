@@ -70,7 +70,7 @@
  @media(max-width:680px){#adrProgressAllToolbar label{min-width:145px;flex:1}#adrAllChartCard h3{font-size:17px}#adrAllChartLegend button{font-size:11px}}
  `;
  const st=document.createElement('style');st.id='adr-all-style-hf6';st.textContent=style;document.head.appendChild(st);
- let chosen='ALL',chosenLines=new Set();let chosenGroupLines={desempenho:new Set(),acerto:new Set()};let signature='',lastSchool='',lastCre=null;let updating=false,schoolScopeWanted=false;
+ let chosen='ALL',chosenLines=new Set();let chosenGroupLines={desempenho:new Set(),acerto:new Set()};let signature='',lastSchool='',lastCre=null;let updating=false,schoolScopeWanted=false,creScopeWanted=false;
  function currentRows(){try{return (typeof ADR_ROWS!=='undefined'&&Array.isArray(ADR_ROWS))?ADR_ROWS:(Array.isArray(window.ADR_ROWS)?window.ADR_ROWS:[])}catch(_){return []}}
  function masterCre(){return Number($('regionalScopeSelect')?.value||0)}
  function currentSchool(rows){
@@ -92,12 +92,14 @@
    if(aggregate)aggregate.textContent=cre?`CRE ${String(cre).padStart(2,'0')} — todos os agentes`:'SME — toda a rede';
    // Apenas na progressão e quando um componente é escolhido.
    // O Master continua delimitando o conjunto de CREs comparadas.
-   const showCreLines=$('adrMode')?.value==='progressao'&&chosen!=='ALL';
+   const showCreLines=$('adrMode')?.value==='progressao'&&(!cre||chosen!=='ALL');
    let creOption=sel.querySelector(`option[value="${CRE_LINES}"]`);
+   if(cre!==lastCre&&lastCre!==null)creScopeWanted=false;
    if(showCreLines){
      if(!creOption){creOption=document.createElement('option');creOption.value=CRE_LINES;creOption.textContent='CREs';sel.insertBefore(creOption,aggregate||sel.firstChild)}
+     if(creScopeWanted)sel.value=CRE_LINES;
    } else if(creOption){
-     const wasSelected=sel.value===CRE_LINES;creOption.remove();if(wasSelected)sel.value='';
+     creScopeWanted=false;const wasSelected=sel.value===CRE_LINES;creOption.remove();if(wasSelected)sel.value='';
    }
    const old=sel.querySelector('option[value="__gra_adr_school__"]');
    if(!school){if(old)old.remove();if(sel.value==='__gra_adr_school__')sel.value='';schoolScopeWanted=false;}
@@ -295,7 +297,7 @@
      const paths=segments.map(p=>`<polyline class="adr-progress-line" points="${p.join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${p.join(' ')}" fill="none" stroke="transparent" stroke-width="12" pointer-events="stroke"/>`).join('');
      return `<g class="adr-progress-series" data-progress-idx="${i}" style="cursor:pointer;transition:opacity .18s,filter .18s">${paths}${s.values.map((v,j)=>v===null?'':`<circle cx="${X(j)}" cy="${Y(v)}" r="4.2" fill="${s.color}" stroke="white" stroke-width="1.3"><title>${esc(s.label)} · ${ADRS[j]}: ${fmt(v)}</title></circle>`).join('')}</g>`;
    }).join('');
-   return `<svg class="adr-expandable-chart" viewBox="0 0 ${W} ${H}" aria-label="Progressão por agente">${grid}${lines}${ADRS.map((a,i)=>`<text x="${X(i)}" y="${H-14}" text-anchor="middle" fill="#6c8192" font-size="12">${a}</text>`).join('')}</svg>`;
+   return `<svg class="adr-expandable-chart" viewBox="0 0 ${W} ${H}" aria-label="Progressão comparativa">${grid}${lines}${ADRS.map((a,i)=>`<text x="${X(i)}" y="${H-14}" text-anchor="middle" fill="#6c8192" font-size="12">${a}</text>`).join('')}</svg>`;
  }
  function bindAgentPanel(panel,initial=null,expanded=false){
    let selected=initial;
@@ -303,16 +305,17 @@
    panel.onclick=e=>{const hit=e.target.closest('[data-progress-idx]');if(hit){e.stopPropagation();const k=hit.dataset.progressIdx;selected=k==='*'||k===selected?null:k;apply();return}if(!expanded&&e.target.closest('svg,.adr-agent-expand')){e.stopPropagation();const modal=adrEnsureProgressModal(),body=modal.querySelector('.adr-progress-modal-body');body.innerHTML=panel.innerHTML;bindAgentPanel(body,selected,true);modal.classList.add('open')}};apply();
  }
  function drawAgents(rows,sc,metric){
+   const regional=sc.scope==='CREs';
    const comps=[...new Set(rows.map(r=>r.componente))].sort((a,b)=>compOrder.indexOf(a)-compOrder.indexOf(b));
-   const panels=comps.map(c=>{const m=['LP','MT'].includes(c)?metric:'acerto';return {c,m,data:seriesForAgents(rows,c,m)}});
+   const panels=comps.filter(c=>chosen==='ALL'||c===chosen).map(c=>{const m=['LP','MT'].includes(c)?metric:'acerto';return {c,m,data:regional?seriesForCres(rows,c,m):seriesForAgents(rows,c,m)}});
    const plot=$('adrAllChartPlot');plot.classList.toggle('adr-all-split',panels.length>1);
-   $('adrAllChartTitle').textContent=`Progressão por agente — CRE ${String(sc.cre).padStart(2,'0')}`;
+   $('adrAllChartTitle').textContent=regional?'Progressão por CRE — SME':`Progressão por agente — CRE ${String(sc.cre).padStart(2,'0')}`;
    $('adrAllChartSubtitle').textContent=`${$('adrAno').value} · ${ADRS.join(' → ')}. Clique na linha ou legenda para destacar; clique no fundo do gráfico para expandir.`;
    plot.innerHTML=panels.map(p=>`<section class="adr-all-plot-panel adr-agent-panel"><h4>${esc(titles[p.c]||p.c)}</h4><p class="adr-plot-metric">Indicador: <strong>${esc(adrMetricLabel(p.m))}</strong></p>${p.data.length?agentSvg(p.data)+'<div class="adr-plot-legend"><button class="adr-progress-legend" data-progress-idx="*">Mostrar todas</button>'+p.data.map((s,i)=>`<button class="adr-progress-legend" data-progress-idx="${i}"><span class="swatch" style="background:${s.color}"></span>${esc(s.label)}</button>`).join('')+'</div><button type="button" class="adr-agent-expand" style="margin-top:8px">Expandir gráfico</button>':'<div class="adr-empty">Sem resultados pareados neste intervalo.</div>'}</section>`).join('')||'<div class="adr-empty">Sem componentes disponíveis.</div>';
    plot.querySelectorAll('.adr-agent-panel').forEach(p=>bindAgentPanel(p));
    $('adrAllChartLegend').innerHTML='';$('adrAllChartLegend').style.display='none';
-   $('adrAllChartTable').innerHTML=`<table><thead><tr><th>Componente / agente</th>${ADRS.map(a=>`<th>${a}</th>`).join('')}<th>Variação</th><th>Escolas pareadas</th></tr></thead><tbody>${panels.flatMap(p=>p.data.map(s=>`<tr><td>${esc(p.c)} · ${esc(s.label)}</td>${s.values.map(v=>`<td>${fmt(v)}</td>`).join('')}<td>${delta(s)}</td><td>${s.schools}</td></tr>`)).join('')}</tbody></table>`;
-   $('adrAllMethod').textContent='Cada linha representa o conjunto de escolas do agente pareadas nas ADRs inicial e final do intervalo, usando a mesma média ponderada da progressão individual. Componentes sem indicador de desempenho usam acerto total. Ausência não equivale a zero.';
+   $('adrAllChartTable').innerHTML=`<table><thead><tr><th>Componente / ${regional?'CRE':'agente'}</th>${ADRS.map(a=>`<th>${a}</th>`).join('')}<th>Variação</th><th>Escolas pareadas</th></tr></thead><tbody>${panels.flatMap(p=>p.data.map(s=>`<tr><td>${esc(p.c)} · ${esc(s.label)}</td>${s.values.map(v=>`<td>${fmt(v)}</td>`).join('')}<td>${delta(s)}</td><td>${s.schools}</td></tr>`)).join('')}</tbody></table>`;
+   $('adrAllMethod').textContent=`Cada linha representa o conjunto de escolas ${regional?'da CRE':'do agente'} pareadas nas ADRs inicial e final do intervalo, usando a mesma média ponderada da progressão individual. Componentes sem indicador de desempenho usam acerto total. Ausência não equivale a zero.`;
  }
 
  function render(){
@@ -332,14 +335,14 @@
      const compSel=$('adrProgressAllComp');
      if(chosen!=='ALL'&&!comps.includes(chosen))chosen='ALL';
      compSel.innerHTML='<option value="ALL">Todos</option>'+comps.map(c=>`<option value="${esc(c)}">${esc(titles[c]||c)}</option>`).join('');compSel.value=chosen;
-     const perCre=chosen!=='ALL'&&sc.scope==='CREs';
+     const perCre=sc.scope==='CREs';
      const perSchool=sc.scope==='Escola'&&!!sc.school;
      // A seleção de uma escola sempre usa a série histórica completa, inclusive com um componente isolado.
      section.classList.toggle('adr-multi-all',chosen==='ALL'||perCre||perSchool);
      if(chosen==='ALL'||perCre||perSchool){
        const metric=$('adrMetric')?.value||'adequado';
        const key=[$('adrAno')?.value,sc.scope,sc.school,sc.cre,sc.agent,$('adrPriority')?.value,$('adrEvolucao')?.value,metric,chosen,rows.length].join('|');if(signature!==key){chosenLines.clear();chosenGroupLines.desempenho.clear();chosenGroupLines.acerto.clear();signature=key}
-       if(chosen==='ALL'&&sc.scope==='CRE'&&sc.cre===2&&($('adrAgente')?.value||'')===''){const qRaw=$('adrSearch')?.value||'',q=norm(qRaw);const filtered=q?rows.filter(r=>norm(`${r.escola} ${r.regional} ${adrRowAgent(r)} ${adrRowTerritorio(r)} ${r.adr} ${r.ano} ${r.componente} ${r.fonte} ${prioritySearchText(r.escola,r.regional)}`).includes(q)):rows;drawAgents(filtered,sc,metric);return;}
+       if(perCre||(chosen==='ALL'&&sc.scope==='CRE'&&sc.cre===2&&($('adrAgente')?.value||'')==='')){const qRaw=$('adrSearch')?.value||'',q=norm(qRaw);const filtered=q?rows.filter(r=>norm(`${r.escola} ${r.regional} ${adrRowAgent(r)} ${adrRowTerritorio(r)} ${r.adr} ${r.ano} ${r.componente} ${r.fonte} ${prioritySearchText(r.escola,r.regional)}`).includes(q)):rows;drawAgents(filtered,sc,metric);return;}
        draw(perCre?seriesForCres(rows,chosen,metric):seriesForScope(rows,sc.scope,sc.school,sc.agent,metric).filter(x=>chosen==='ALL'||x.key===chosen),sc,perCre?'cres':'components');
      }
    }catch(e){console.error('[ADR componentes HF6] Falha ao renderizar',e);const card=$('adrAllChartPlot');if(card)card.innerHTML='<div class="adr-empty">Não foi possível gerar a comparação. Verifique o recorte selecionado.</div>'}
@@ -352,13 +355,13 @@
      const fn=function(){const out=previous.apply(this,arguments);render();return out};fn.__graAdrAll=true;window.renderADRs=fn;try{renderADRs=fn}catch(_){ }
    }
    // Captura a escolha ANTES do renderizador original da aba ADR.
-   document.addEventListener('change',e=>{if(e.target?.id==='adrAgente')schoolScopeWanted=e.target.value==='__gra_adr_school__'},true);
+   document.addEventListener('change',e=>{if(e.target?.id==='adrAgente'){schoolScopeWanted=e.target.value==='__gra_adr_school__';creScopeWanted=e.target.value===CRE_LINES;}},true);
    const relevant=['adrMode','adrAno','adrComp','adrMetric','adrEvolucao','adrAgente','adrPriority','adrSearch','regionalScopeSelect'];
    document.addEventListener('change',e=>{if(relevant.includes(e.target?.id)){if(e.target?.id==='adrMode'&&e.target.value==='progressao'){chosen='ALL';chosenLines.clear();chosenGroupLines.desempenho.clear();chosenGroupLines.acerto.clear();}setTimeout(render,45)}},true);
    let searchTimer=0;document.addEventListener('input',e=>{if(e.target?.id==='adrSearch'){clearTimeout(searchTimer);searchTimer=setTimeout(render,140)}},true);
    document.addEventListener('click',e=>{if(e.target.closest?.('button[data-section="adrs"]'))setTimeout(render,140)},true);
    setTimeout(render,250);
-   window.__GRA_ADR_ALL_COMPONENTS__={version:'v448-HF-AGENTES-MULTI',render,seriesForAgents,seriesForScope,seriesForCres,baseRows,scopeState,get selected(){return chosen}};
+   window.__GRA_ADR_ALL_COMPONENTS__={version:'v448-HF-CRES-MULTI',render,seriesForAgents,seriesForScope,seriesForCres,baseRows,scopeState,get selected(){return chosen}};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
