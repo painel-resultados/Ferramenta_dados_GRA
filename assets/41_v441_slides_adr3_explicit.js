@@ -29,7 +29,7 @@ function scope(){
 function scopeKey(s){return JSON.stringify(s)}
 function mergeContext(s){return {names:new Map(),records:new Map(),queryKey:H.schoolKey(s.query),queryNorm:norm(s.query)}}
 function rowName(r,ctx){const name=r.escolaFonte||r.escola;let info=ctx.names.get(name);if(!info){info={key:H.schoolKey(name),normal:norm(r.escola)};ctx.names.set(name,info)}return info}
-function rowId(r,ctx){return [cre(r),rowName(r,ctx).key,r.adr||r.modalidade,r.ano||r.anoEscolar,r.componente,r.edicao||''].join('|')}
+function rowId(r,ctx){return [cre(r),rowName(r,ctx).key,r.adr||r.modalidade,r.ano||r.anoEscolar,canonicalComponent(r.componente),r.adr?'':r.edicao||''].join('|')}
 function allowed(r,s,ctx){
  if(s.region&&cre(r)!==s.region)return false;
  // A busca e os demais filtros baratos vêm antes da associação estrutural.
@@ -46,7 +46,7 @@ function allowed(r,s,ctx){
  }
  return true;
 }
-function mergeRow(maps,type,r,s,ctx){if(!r?.escola||r._afCreAggregate||!allowed(r,s,ctx))return;maps[type].set(rowId(r,ctx),r)}
+function mergeRow(maps,type,r,s,ctx){if(!r?.escola||r._afCreAggregate||!allowed(r,s,ctx))return;const id=rowId(r,ctx);if(type==='adr'&&maps.adr.has(id)){const prev=maps.adr.get(id);if(['adequado','abaixo','acerto'].some(k=>num(prev[k])!==null)||prev.habilidades?.some(h=>num(h.valor)!==null))return;}maps[type].set(id,r)}
 function merged(maps){return {adr:[...maps.adr.values()],som:[...maps.som.values()]}}
 function mergeSources(packages,live,s){
  const maps={adr:new Map(),som:new Map()},ctx=mergeContext(s);
@@ -198,7 +198,7 @@ function classStories(data,s,year,component,assessment){
  for(const c of classes)slides.push({kind:'class-story',title:`${year} · ${compLabel(component)} · ${assessment} · Turma ${c.name}`,subtitle:'Distribuição da proficiência e três habilidades mais desafiadoras',...c});
  return slides;
 }
-function plan(rows,selection,s,individual=null){
+function legacyPlan(rows,selection,s){
  const selected=rows.filter(r=>selection.assessments.includes(r.assessment)&&selection.years.includes(r.year)&&(r.component==='IDEB'||selection.components.includes(r.component)));
  const groups=grouped(selected),slides=[];
  const years=uniq(groups.map(g=>g[0].year)).sort((a,b)=>order(a)-order(b)||a.localeCompare(b,'pt-BR'));
@@ -219,11 +219,36 @@ function plan(rows,selection,s,individual=null){
     if(selection.contents.includes('skills')&&component!=='IDEB'){const items=skills(skillRows(rs,s));if(items.length)slides.push({kind:'skills',title,subtitle:'Habilidades mais desafiadoras',items})}
     if(selection.contents.includes('skillcatalog')&&component!=='IDEB'){const items=skills(skillRows(rs,s),Infinity);for(let i=0;i<items.length;i+=6)slides.push({kind:'skillcatalog',title,subtitle:`Todas as habilidades · ${i+1}–${Math.min(items.length,i+6)} de ${items.length}`,items:items.slice(i,i+6)})}
     if(selection.contents.includes('ranking')){const rank=schoolRanking(rs,s);if(rank.length>=2){const unit=component==='IDEB'||(r.type==='som'&&r.modalidade==='Simulado 2026'&&year!=='2º ano')?' pontos':'%';slides.push({kind:'ranking',title,subtitle:'Dez melhores resultados',unit,items:rank.slice(0,10),color:'198560'});slides.push({kind:'ranking',title,subtitle:'Dez resultados mais desafiadores',unit,items:rank.slice(-10).reverse(),color:'C46A55'})}}
-    if(selection.contents.some(c=>['results','skills','ranking'].includes(c)))slides.push(...classStories(individual,s,year,component,r.assessment));
+
    }
   }
  }
  return slides;
+}
+// ADRs em ordem de edição, com LP e MT em colunas quando ambos existem.
+function plan(rows,selection,s){
+ const selected=rows.filter(r=>r.type==='adr'&&selection.assessments.includes(r.assessment)&&selection.years.includes(r.year)&&selection.components.includes(r.component));
+ const groups=grouped(selected),out=[];
+ for(const adr of ADR_ASSESSMENTS){
+  const edition=groups.filter(g=>g[0].assessment===adr);if(!edition.length)continue;
+  const block=[];
+  for(const year of uniq(edition.map(g=>g[0].year)).sort((a,b)=>order(a)-order(b))){
+   const gs=edition.filter(g=>g[0].year===year),title=`${adr} — ${year}`;
+   const pairs=[['LP','MT'],...componentOrder.filter(c=>!['LP','MT','IDEB'].includes(c)).map(c=>[c])];
+   for(const cs of pairs){
+    const rs=cs.map(c=>gs.find(g=>g[0].component===c)).filter(Boolean);if(!rs.length)continue;
+    const emit=(kind,subtitle,cols)=>{const valid=cols.filter(c=>c.items.length);if(valid.length)block.push({kind:'adr-columns',mode:kind,title,subtitle,columns:valid,assessment:adr,year})};
+    const columns=fn=>rs.map(g=>({component:g[0].component,items:fn(g)}));
+    if(selection.contents.includes('results'))emit('results','Resultados gerais',columns(g=>metricBundle(g,s)));
+    if(selection.contents.includes('skills'))emit('skills','Habilidades mais desafiadoras',columns(g=>skills(skillRows(g,s))));
+    if(selection.contents.includes('skillcatalog')){const all=columns(g=>skills(skillRows(g,s),Infinity));for(let i=0;i<Math.max(...all.map(c=>c.items.length));i+=5)emit('skills',`Todas as habilidades · ${i+1}–${Math.min(i+5,Math.max(...all.map(c=>c.items.length)))}`,all.map(c=>({...c,items:c.items.slice(i,i+5)})));}
+    if(selection.contents.includes('ranking')){const all=columns(g=>schoolRanking(g,s).filter((_,i,a)=>a.length>=2));emit('ranking','Dez melhores resultados',all.map(c=>({...c,items:c.items.slice(0,10)})));emit('ranking','Dez resultados mais desafiadores',all.map(c=>({...c,items:c.items.slice(-10).reverse()})));}
+   }
+  }
+  if(block.length)out.push({kind:'divider',level:'adr',title:adr,subtitle:'Resultados das avaliações selecionadas'},...block);
+ }
+ if(selection.contents.includes('evolution'))out.push(...adrEvolution(groups));
+ return out.concat(legacyPlan(rows.filter(r=>r.type!=='adr'),selection,s));
 }
 const ADR_ASSESSMENTS=['ADR 1','ADR 2','ADR 3','ADR 4'];
 function options(rows){
@@ -258,16 +283,9 @@ function renderForm(chosen=selectDefault(state.rows)){
  }refresh();dialog().querySelector('input')?.focus();
 }
 async function generateFullSchool(){
- const school=state?.scope?.school,original=W.GRA_PPT_CREATE_RECORDER_V388;
- if(!school||typeof original!=='function'||typeof W.generateAllEvaluationUnitPresentationV388!=='function')return;
- const search=$('adrSearch'),oldSearch=search?.value,oldSelected=W.__GRA_SELECTED_SCHOOL__;
- if(search)search.value=school;W.__GRA_SELECTED_SCHOOL__=school;
- // O motor completo preserva seus detalhamentos; apenas a capa fica com o nome da escola.
- W.GRA_PPT_CREATE_RECORDER_V388=function(){const deck=original(),addSlide=deck.addSlide;let first=true;
-  deck.addSlide=function(){const slide=addSlide.apply(this,arguments);if(first){first=false;const addText=slide.addText;slide.addText=function(text,options){if(String(text)===school)return addText.call(this,text,options);return this}}return slide};return deck};
- dialog().hidden=true;
- try{await W.generateAllEvaluationUnitPresentationV388()}
- finally{W.GRA_PPT_CREATE_RECORDER_V388=original;if(search)search.value=oldSearch;W.__GRA_SELECTED_SCHOOL__=oldSelected}
+ if(!state?.scope?.school||state.busy)return;
+ const o=options(state.rows);renderForm({...o,contents:['results','evolution','skills','skillcatalog','ranking']});
+ await generate();
 }
 function refresh(){
  const form=$('v441SlideForm');if(!form)return;
@@ -291,7 +309,7 @@ function renderDivider(slide,d,s){
  slide.background={color:'173B59'};
  slide.addShape('rect',{x:10.9,y:0,w:2.433,h:7.5,line:{color:'1D7696',transparency:100},fill:{color:'1D7696'}});
  slide.addShape('rect',{x:.78,y:1.54,w:.12,h:4.2,line:{color:'78C3C3',transparency:100},fill:{color:'78C3C3'}});
- addText(slide,d.level==='year'?'ANO ESCOLAR':'COMPONENTE CURRICULAR',1.17,1.83,9.4,.33,14,{bold:true,color:'A9D9E2',charSpacing:1.2});
+ addText(slide,d.level==='adr'?'AVALIAÇÃO DIAGNÓSTICA':d.level==='year'?'ANO ESCOLAR':'COMPONENTE CURRICULAR',1.17,1.83,9.4,.33,14,{bold:true,color:'A9D9E2',charSpacing:1.2});
  addText(slide,d.title,1.15,2.42,9.46,1.52,d.level==='year'?52:36,{fontFace:'Aptos Display',bold:true,color:'FFFFFF',breakLine:false});
  addText(slide,d.subtitle,1.17,4.19,9.65,.75,18,{color:'D5E9EE'});
  addText(slide,s.school||s.title,1.17,6.64,9.49,.34,12,{color:'B9D5DF'});
@@ -328,6 +346,22 @@ function nonAdrPlot(slide,d){
   addText(slide,fmt(p.value,d.unit),left,5.59,w,.43,18,{align:'center',bold:true,color:'176AA0'});
  });
  const diff=vs.at(-1)-vs[0];addText(slide,'Variação no período   '+(diff>0?'+':'')+fmt(diff,d.unit==='%'?' p.p.':d.unit),.8,6.52,11.66,.46,18,{bold:true,align:'center'});
+}
+function renderAdrColumns(slide,d){
+ const two=d.columns.length===2,w=two?5.65:11.75;
+ if(two)slide.addShape('rect',{x:6.65,y:1.48,w:.025,h:5.48,line:{transparency:100},fill:{color:'B9CBD5'}});
+ d.columns.forEach((col,i)=>{const x=two?.78+i*6.05:.78,color=col.component==='LP'?'198560':'176AA0';
+  addText(slide,compLabel(col.component),x,1.48,w,.38,19,{bold:true,color});
+  const step=d.mode==='ranking'?.46:d.mode==='skills'?1.00:.70;
+  col.items.forEach((item,j)=>{const y=1.98+j*step;
+   const value=d.mode==='results'?fmt(item.value,item.unit):fmt(item.value,'%');
+   const label=d.mode==='results'?item.label:d.mode==='ranking'?`${j+1}. ${item.name}`:`${item.code} · ${item.description}`;
+   const valueW=two?1.05:1.6;
+   addText(slide,label,x+.06,y,w-valueW-.19,step-.12,d.mode==='ranking'?12:d.mode==='skills'?13:15,{bold:d.mode==='results'&&item.key==='adequado'});
+   addText(slide,value,x+w-valueW,y,valueW-.05,step-.12,d.mode==='ranking'?13:17,{bold:true,align:'right',color});
+   slide.addShape('rect',{x,y:y+step-.045,w,h:.012,line:{transparency:100},fill:{color:'DCE7ED'}});
+  });
+ });
 }
 function renderResults(slide,d){
  d.metrics.forEach((m,j)=>{const y=1.52+j*.78,percent=m.unit==='%'&&num(m.value)!==null;
@@ -444,7 +478,8 @@ function renderDeck(descriptors,s,selection){
  const ctx={scopeTitle:s.title,scopeKind:s.school?'Escola':s.query?'Recorte de escolas':s.agent||s.mine?'Agente':s.region?'Coordenadoria Regional':'Rede municipal',sectionLabel:'Resultados das avaliações',filters:[selection.assessments.map(assessmentLabel).join(', '),selection.years.join(', '),selection.components.map(compLabel).join(', ')]};materialCover(ppt,ctx,s);
  descriptors.forEach((d,i)=>{const slide=ppt.addSlide();if(d.kind==='divider'){renderDivider(slide,d,s);return}
   materialHeader(slide,ctx,d.title,d.kind==='evolution'?`${d.subtitle} · ${d.label}`:d.kind==='adr-trend'?`${d.subtitle} · ${d.adrs.join(' → ')}`:d.subtitle,i+2);
-  if(d.kind==='results'){renderResults(slide,d)}
+  if(d.kind==='adr-columns'){renderAdrColumns(slide,d)}
+  else if(d.kind==='results'){renderResults(slide,d)}
   else if(d.kind==='adr-trend'){renderAdrTrend(slide,d)}
   else if(d.kind==='skills'){renderSkills(slide,d)}
   else if(d.kind==='skillcatalog'){renderSkillCatalog(slide,d)}
@@ -483,13 +518,6 @@ async function open(){
   // Uma busca parcial que retorna uma única escola é um recorte escolar real.
   const names=new Map(state.rows.map(r=>{const name=r.escolaFonte||r.escola;return [H.schoolKey(name),name]}));
   if(!s.school&&s.region===2&&names.size===1){const school=[...names.values()][0];state.scope={...s,school,title:school}}
-  if(state.scope.school&&s.region===2&&typeof W.GRA_EXP_ENSURE_DATA==='function'){
-   $('v441SlideLoading').textContent='Carregando os resultados das turmas da escola…';
-   try{const individual=await W.GRA_EXP_ENSURE_DATA(true);if(run!==session)return;
-    const sid=individual?.schools.findIndex(name=>H.schoolKey(name)===H.schoolKey(state.scope.school));
-    if(sid>=0)state.individual={...individual,p:individual.p.filter(r=>r[0]===sid)};
-   }catch(e){console.warn('Resultados individuais de turmas indisponíveis para o PPT',e)}
-  }
   if(run===session)renderForm();
  }catch(e){if(run===session)shell(`<div class="v441-status v441-error" role="alert">${esc(e.message||'Não foi possível carregar as avaliações.')}</div>`)}
 }
@@ -573,6 +601,7 @@ function byUnitPlans(jobs,sel){
   const raw=plan(job.rows,sel,job.s,job.individual);
   const ds=[];let year=null,component=null;
   for(const slide of raw){
+   if(slide.kind==='divider'&&slide.level==='adr'){ds.push(slide);continue}
    if(slide.kind==='divider'){if(slide.level==='year'){year=slide;component=null}else component=slide;continue}
    if(year){ds.push(year);year=null}
    if(component){ds.push(component);component=null}
@@ -697,13 +726,6 @@ function mountMaterials(){
   try{
    if(kind==='slides'){
     msg('Preparando a seleção de conteúdos…');
-    if(jobs[0].unit&&jobs[0].s.region===2&&typeof W.GRA_EXP_ENSURE_DATA==='function'){
-     try{const indiv=await W.GRA_EXP_ENSURE_DATA(true);
-      for(const j of jobs){const matches=indiv.schools.map((x,i)=>j.unit.adr.some(a=>identity(x)===identity(a.escola))||identity(x)===identity(j.s.school)?i:-1).filter(i=>i>=0);
-       if(matches.length===1){const sid=matches[0];j.individual={...indiv,materialSid:sid,p:indiv.p.filter(r=>r[0]===sid)}}
-      }
-     }catch(e){console.warn('Turmas indisponíveis',e)}
-    }
     verify();session++;lastFocus=D.activeElement;
     const rows=jobs.flatMap(j=>j.rows),s=group?{...jobs[0].s,title,school:'',query:''}:jobs[0].s;
     state={scope:s,rows,jobs,valid,busy:false};const o=options(rows);
@@ -878,6 +900,6 @@ function defaults(){
  D.addEventListener('click',e=>{if(e.target.closest?.('#clearAdrFilters'))queueMicrotask(()=>{set('adrEvolucao',true)})},true);
 }
 if(!H)return;defaults();mountMaterials();
-W.GRA_PPT_V388=open;W.__GRA_PPT_ENGINE_VERSION='v444';
+W.GRA_PPT_V388=open;W.__GRA_PPT_ENGINE_VERSION='v448-slides-hotfix';
 W.GRA_SLIDES_V441={open,close,scope,mergeSources,mergeSourcesAsync,normalized,options,plan,metricBundle,skills,evolution,adrEvolution,renderDeck,weighted,num,get state(){return state}};
 })();
