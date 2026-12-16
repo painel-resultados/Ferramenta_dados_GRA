@@ -168,10 +168,15 @@ function pageTop(kicker,title,school,no){return `<div class="top"><div><div clas
 function footer(text){return `<div class="footer"><span>${esc(text)}</span><span>GRA · Gestão para Resultados de Aprendizagem</span></div>`;}
 function hbar(label,value,max=100,color='#1680b7',suffix=''){return `<div class="hrow"><span>${esc(label)}</span><div class="track"><i style="width:${clamp((num(value)/max)*100)}%;background:${color}"></i></div><b>${finite(value)?esc(fmt(value,Number.isInteger(num(value))?0:1)+suffix):'—'}</b></div>`;}
 function stack(row){const vals=[['Abaixo',num(row.abaixo),'#c84a4a'],['Básico',num(row.basico),'#e4a72a'],['Adequado',num(row.adequado),'#1680b7'],['Avançado',num(row.avancado),'#238b70']].filter(x=>finite(x[1])&&x[1]>0);return `<div class="stack">${vals.map(([n,v,c])=>`<i title="${esc(n)} ${pct(v,0)}" style="width:${clamp(v)}%;background:${c}">${v>=8?fmt(v,0)+'%':''}</i>`).join('')}</div><div class="stackleg">${vals.map(([n,,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`;}
-function idebTrack(row,demo){
- const a=num(row.ideb2023),b=num(row.ideb2025??row.principal),target=finite(row.meta2025)?num(row.meta2025):NaN;const max=10;let marker='';
- if(finite(target)){const tp=clamp(target/max*100),rp=clamp(b/max*100);const textPos=b<target?Math.max(5,tp-7):Math.min(95,tp+7);marker=`<i class="target" style="left:${tp}%"></i><em class="targetlab" style="left:${tp}%">Meta ${fmt(target,1)}</em><strong class="resultlab" style="left:${textPos}%">${fmt(b,1)}</strong>`;}
- return `<div class="idebpair"><div class="idebmini"><i style="width:${clamp(a/max*100)}%;background:#aab8c4"></i><span>2023</span><b>${fmt(a,1)}</b></div><div class="idebmini"><i style="width:${clamp(b/max*100)}%;background:#1680b7"></i><span>2025</span>${finite(target)?marker:`<b>${fmt(b,1)}</b>`}</div></div>`;
+function idebTrack(row){
+ return `<div class="idebpair">${[2023,2025].map(y=>`<div class="idebmini"><span>${y}</span><b>${fmt(row['ideb'+y],1)}</b>${y===2025&&finite(row.meta2025)?`<em class="targetlab">Meta ${fmt(row.meta2025,1)}</em>`:''}</div>`).join('')}</div>`
+}
+function materialData(unit){
+ const record=unit.record;
+ const context=unit.context||findContext(record);
+ const sim=unit.som.filter(r=>r.modalidade==='Simulado 2026');
+ const ideb=unit.som.filter(r=>r.modalidade==='IDEB 2025');
+ return {demo:false,record,context,adr:unit.adr,sim,ideb,meta2026:getMeta2026(record)};
 }
 function coverPage(data,logo){const r=data.record,t=totals(data),segment=(data.context?.etapa||r.planoAcao||r.tipoUnidade||'').replace('EF ','')||'—',mod=data.context?.modalidade||r.turnoEF||'—';return `<section class="page cover"><div class="covergrid"><div><div class="cover-kicker">FERRAMENTA GRA</div><h1>Dossiê da Unidade</h1><h2>${esc(r.unidade)}${dossierGetBadge(r)}</h2>${data.demo?'<div class="demo-badge">DADOS FICTÍCIOS · DEMONSTRAÇÃO</div>':''}<div class="badges"><span>${esc(r.creLabel||creLabel(r.cre))}</span><span>${esc(mod)}</span></div></div><div class="logo"><img src="${esc(logo)}"></div></div><div class="covercards"><article><small>ALUNOS</small><b>${fmt0(t.totalAlunos)}</b><span>matrículas no Ensino Fundamental</span></article><article><small>TURMAS</small><b>${fmt0(t.totalTurmas)}</b><span>turmas registradas</span></article><article><small>SEGMENTOS</small><b>${esc(segment)}</b><span>oferta da unidade</span></article><article class="wide"><small>AGENTE GRA</small><b>${esc(r.agente||'—')}</b><span>${esc(r.creLabel||creLabel(r.cre))}</span></article></div>${data.demo?'<div class="demo-note">Unidade criada exclusivamente para demonstração da ferramenta. Nenhum resultado desta página integra os agregados oficiais.</div>':''}</section>`;}
 function contextPage(data,no){const r=data.record,t=totals(data),years=yearEntries(data),max=Math.max(1,...years.map(x=>x.alunos));return `<section class="page">${pageTop('01 · CONTEXTO DA UNIDADE','Matrículas e turmas',r.unidade,no)}<div class="grid2"><div class="panel tall"><div class="ptitle">Estudantes por ano escolar</div><div class="bars">${years.length?years.map(x=>hbar(x.ano,x.alunos,max,'#1680b7')).join(''):'<div class="empty">Dados de matrícula por ano não disponíveis.</div>'}</div></div><div class="rightcol"><div class="panel"><div class="ptitle">Síntese</div><div class="kpis"><article><span>Alunos</span><b>${fmt0(t.totalAlunos)}</b></article><article><span>Turmas</span><b>${fmt0(t.totalTurmas)}</b></article><article><span>Anos Iniciais</span><b>${fmt0(data.context?.alunosAI)}</b></article><article><span>Anos Finais</span><b>${fmt0(data.context?.alunosAF)}</b></article></div></div><div class="panel"><div class="ptitle">Turmas por ano escolar</div><div class="bars compact">${years.length?years.map(x=>hbar(x.ano,x.turmas,Math.max(1,...years.map(y=>y.turmas)),'#238b70')).join(''):'<div class="empty">Sem distribuição de turmas.</div>'}</div></div></div></div>${footer('Contexto cadastral disponível na Ferramenta GRA.')}</section>`;}
@@ -259,7 +264,7 @@ function saebRuler(data,grade,comp){
 function saebPage(data,no,grade){
   const offered=schoolGradeSet(data.context,data.record);
   const simHas=data.sim.some(x=>gradeNum(x.anoEscolar)===grade&&['LP','MT'].includes(x.componente));
-  if(offered?!offered.has(grade):!simHas)return '';
+  if(!simHas&&(!offered||!offered.has(grade)))return '';
   const year=grade===2?'2º':grade===4?'4º':'8º';
   const note=grade===4?'Réguas de referência: SAEB do 5º ano.':grade===8?'Réguas de referência: SAEB do 9º ano.':'Réguas SAEB do 2º ano.';
   return `<section class="page saebpage">${pageTop('ESCALA SAEB · SIMULADO 2026',`${year} ano · Língua Portuguesa e Matemática`,data.record.unidade,no)}<div class="saeb-ruler-list">${saebRuler(data,grade,'LP')}${saebRuler(data,grade,'MT')}</div>${footer(note+' Resultados por nível exibidos somente quando disponíveis.')}</section>`;
@@ -320,6 +325,6 @@ function installButton(){const b=$('pdfExportBtn');if(!b)return;b.removeAttribut
  document.querySelectorAll('[data-action="pdf"]').forEach(x=>x.textContent='Gerar Dossiê da escola selecionada');
  // The mobile menu is authored with the Dossier label; no body-wide observer.
 }
-function boot(){stamp();installButton();installDemoSearch();setTimeout(stamp,100);setTimeout(stamp,1200);window.__GRA_DASHBOARD26__={version:VERSION,feature:'dynamic-school-dossier'};window.__GRA_V416_DOSSIER__={version:VERSION,generate,collect,buildReportHtml,demoData,resolveSelection,state};}
+function boot(){stamp();installButton();installDemoSearch();setTimeout(stamp,100);setTimeout(stamp,1200);window.__GRA_DASHBOARD26__={version:VERSION,feature:'dynamic-school-dossier'};window.__GRA_V416_DOSSIER__={version:VERSION,generate,collect,buildReportHtml,demoData,resolveSelection,state,materialData,contextRows,reportCss,pageTop,footer,contextIdentityPage,contextOperationsPage,contextIndicatorsPage,idebPage,saebPage};}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();

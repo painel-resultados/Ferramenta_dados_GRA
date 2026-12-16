@@ -136,7 +136,7 @@
      const byEdition=new Map();
      const subset=rows.filter(r=>r.componente===comp && num(r[metric])!==null && num(r.avaliados)>0);
      const editions=ADRS.filter(a=>subset.some(r=>r.adr===a));
-     const pair=window.adrMainPair?.()||['ADR 1','ADR 3'];
+     const pair=window.adrMainPair?.()||['ADR 1','ADR 4'];
      if(!pair.every(a=>editions.includes(a)))return null;
      // Uma mesma unidade compõe todas as edições válidas desse componente.
      const coverage=new Map();
@@ -162,7 +162,7 @@
    return cres.map(cre=>{
      const subset=valid.filter(r=>Number(String(r.regional||'').match(/\d+/)?.[0]||0)===cre);
      const editions=ADRS.filter(a=>subset.some(r=>r.adr===a));
-     const pair=window.adrMainPair?.()||['ADR 1','ADR 3'];
+     const pair=window.adrMainPair?.()||['ADR 1','ADR 4'];
      if(!pair.every(a=>editions.includes(a)))return null;
      const schools=new Map();
      for(const r of subset){if(!r.escola)continue;const k=norm(r.escola);if(!schools.has(k))schools.set(k,new Set());schools.get(k).add(r.adr)}
@@ -181,8 +181,8 @@
      return {key:`CRE ${String(cre).padStart(2,'0')}`,label:`CRE ${String(cre).padStart(2,'0')}`,metric,values,schools:paired.size,color:crePalette[(cre-1)%crePalette.length],cre};
    }).filter(Boolean);
  }
- function fmt(v){return v===null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2})+'%'}
- function delta(s){const available=s.values.filter(v=>v!==null);if(available.length<2)return '—';const diff=available.at(-1)-available[0];return (diff>0?'+':'')+diff.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2})+' p.p.'}
+ function fmt(v){return v===null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}
+ function delta(s){const available=s.values.filter(v=>v!==null);if(available.length<2)return '—';const diff=available.at(-1)-available[0];return (diff>0?'+':'')+diff.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' p.p.'}
  function ensure(){
    if($('adrAllChartCard'))return;
    const filter=$('adrFiltersCard'),anchor=$('adrKpis');if(!filter||!anchor)return;
@@ -274,7 +274,7 @@
    if(updating)return;
    ensure();const section=$('adrs');if(!section||!$('adrMode'))return;
    const progress=$('adrMode').value==='progressao';
-   const code=$('adrEvolucao')?.value||'13';
+   const code=$('adrEvolucao')?.value||'14';
    ADRS.splice(0,ADRS.length,...(window.adrEditionsForInterval(code)));
    section.classList.toggle('adr-multi-progression',progress);
    const requestedCreLines=$('adrAgente')?.value===CRE_LINES;

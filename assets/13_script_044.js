@@ -209,7 +209,7 @@ function pct(v) { return (Math.round(v*10)/10).toLocaleString('pt-BR') + '%'; }
 /* Hotfix v442: ADRs individuais usam valores originais, sem zeros decimais artificiais. */
 function fmtAdrNumber(v) {
   if(v===null || v===undefined || v==='' || !Number.isFinite(Number(v))) return '—';
-  return Number(v).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});
+  return Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 }
 function fmtAdrPercent(v){return fmtAdrNumber(v)==='—'?'—':fmtAdrNumber(v)+'%';}
 
@@ -960,7 +960,7 @@ function adrRefreshSelectors() {
 }
 
 function adrMainPair() {
-  const code=document.getElementById('adrEvolucao')?.value||'13';
+  const code=document.getElementById('adrEvolucao')?.value||'14';
   return /^[1-3][2-4]$/.test(code) ? Array.from(code,n=>'ADR '+n) : ['ADR 1','ADR 3'];
 }
 function adrEditionsForInterval(code) {
@@ -1032,7 +1032,7 @@ function adrFilteredRows({ignoreAdr=false, ignoreCre=false, onlyCurrentBase=fals
     if(window.graMasterAllowsRow&&!window.graMasterAllowsRow(r)) return false;
     if(ano && r.ano!==ano) return false;
     if(comp && r.componente!==comp) return false;
-    if(mode==='progressao' && !adrEditionsForInterval(document.getElementById('adrEvolucao')?.value||'13').includes(r.adr))return false;
+    if(mode==='progressao' && !adrEditionsForInterval(document.getElementById('adrEvolucao')?.value||'14').includes(r.adr))return false;
     if(!ignoreAdr && mode==='individual' && adr && r.adr!==adr) return false;
     if(regionalScope){const match=String(r.regional||r.cre||'').match(/\d+/);if(!match||Number(match[0])!==regionalScope)return false;}
     if(!ignoreCre && cre && r.regional!==cre) return false;
@@ -3720,7 +3720,7 @@ function geoEvalContext(){
   const component=(isAvalia||isIdeb)?'':(document.getElementById('geoEvalComponent')?.value||'');
   const adrView=evaluation==='ADR'?(document.getElementById('geoAdrView')?.value||'progress'):'';
   const indicator=isAvalia?'alfabetizacaoCombinada':(document.getElementById('geoEvalIndicator')?.value||(evaluation==='ADR'?(adrView==='progress'?'geral':'adequado'):isIdeb?'ideb2025':'principal'));
-  const adrPair=document.getElementById('geoAdrPair')?.value||'12';
+  const adrPair=document.getElementById('geoAdrPair')?.value||'14';
   const edition=evaluation==='ADR'?(adrView==='progress'?geoAdrPair({adrPair}).join(' → '):geoAdrEdition({adrView,adrPair})):geoLatestEdition(evaluation,segment,component);
   return {evaluation,segment,component,indicator,edition,adrView,adrPair};
 }
@@ -4749,7 +4749,7 @@ function geoRefreshEvaluationFilters(keep=true){
   if(adrViewWrap)adrViewWrap.hidden=!isAdr;
   const saved=GEO_STATE.evalSelections[evaluation]||{};
   const pairSelect=document.getElementById('geoAdrPair'),pairWrap=document.getElementById('geoAdrPairWrap');
-  if(isAdr)geoSetOptions(pairSelect,[{value:'12',label:'ADR 1 → ADR 2'},{value:'23',label:'ADR 2 → ADR 3'},{value:'13',label:'ADR 1 → ADR 3'},{value:'14',label:'ADR 1 → ADR 4'},{value:'24',label:'ADR 2 → ADR 4'},{value:'34',label:'ADR 3 → ADR 4'}],keep?(saved.adrPair||pairSelect?.value||'12'):'12');
+  if(isAdr)geoSetOptions(pairSelect,[{value:'12',label:'ADR 1 → ADR 2'},{value:'23',label:'ADR 2 → ADR 3'},{value:'13',label:'ADR 1 → ADR 3'},{value:'14',label:'ADR 1 → ADR 4'},{value:'24',label:'ADR 2 → ADR 4'},{value:'34',label:'ADR 3 → ADR 4'}],keep?(saved.adrPair||pairSelect?.value||'14'):'14');
   if(isAdr){
     geoSetOptions(adrView,[
       {value:'adr1',label:'ADR 1'},
@@ -4843,7 +4843,7 @@ function geoRefreshEvaluationFilters(keep=true){
       ?(component==='MT'?'No 2º ano em Matemática, o mapa usa % Adequado + Avançado e compara com a meta da própria escola.':'No 2º ano em Língua Portuguesa, o mapa usa % de alunos alfabetizados (proficiência ≥ 743) e compara com a meta da própria escola.')
       :simStdLocked?'No 4º e no 8º ano, o indicador do mapa é a Nota Padronizada da escola.':'';
   }
-  GEO_STATE.evalSelections[evaluation]={segment:segment,adrView:currentAdrView,adrPair:pairSelect?.value||'12',component:comp?.value||'',indicator:ind?.value||''};
+  GEO_STATE.evalSelections[evaluation]={segment:segment,adrView:currentAdrView,adrPair:pairSelect?.value||'14',component:comp?.value||'',indicator:ind?.value||''};
   GEO_STATE.evalCache.clear();GEO_STATE.evolutionCache.clear();geoUpdateContextUI();
 }
 function geoUpdateContextUI(){
