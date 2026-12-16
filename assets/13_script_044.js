@@ -304,7 +304,7 @@ function renderBars(id, rows, max, type='normal') {
   const target=document.getElementById(id);
   if(target) target.classList.remove('som-cre-badge-list');
   target.innerHTML = rows.map((r,i)=>{
-    const w = max ? Math.max(3, r.value/max*100) : 0;
+    const w = id === 'adrSkillBars' ? Math.min(100, Math.max(0, Number(r.value) || 0)) : (max ? Math.max(3, r.value/max*100) : 0);
     return `<div class="bar-row" ${r.title?`title="${esc(r.title)}"`:''}><div class="bar-name"><strong>${esc(r.name)}</strong>${r.nameBadge||''}<span>${esc(r.sub||'')}</span></div><div class="meter ${type}"><b style="width:${w}%"></b><span>${r.value}</span></div><div class="muted">${r.note?esc(r.note):''}</div><div>${r.badge||''}</div></div>`;
   }).join('');
 }
@@ -1300,8 +1300,8 @@ function renderADRSkills(rows) {
     return {name:info.label,value,sub:info.desc,note:fmtAdrPercent(value,1),title:info.title};
   }).sort((a,b)=>a.value-b.value).slice(0,10);
   if(!skills.length) { document.getElementById('adrSkillBars').innerHTML='<div class="adr-empty">Resultados por habilidade não disponíveis neste recorte.</div>'; return; }
-  const max=Math.max(...skills.map(x=>x.value),1);
-  renderBars('adrSkillBars', skills.map(x=>({name:x.name,value:fmtAdrNumber(x.value),sub:x.sub,note:x.note,title:x.title})), max, 'pd');
+  // ADR skill percentages use a fixed 0–100 scale and numeric values.
+  renderBars('adrSkillBars', skills.map(x=>({name:x.name,value:x.value,sub:x.sub,note:x.note,title:x.title})), 100, 'pd');
 }
 
 function renderADRProgress() {
